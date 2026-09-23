@@ -14,16 +14,17 @@
 import assert from 'node:assert';
 import {
 	initGame, gameView, stateView, winnerUids, gameSeatUids,
-	applySudokuFill, applyMatch3Finish, closeMatch3, match3Expired,
+	applySudokuFill, applySudokuGiveUp, sudokuLeader, applyMatch3Finish, closeMatch3, match3Expired,
 	sudokuScores, match3Scores
 } from './gamelogic.js';
-import { FREEZE_MS, progressOf } from './sudoku.js';
+import { FREEZE_MS, progressOf, MODES } from './sudoku.js';
 import { ROUND_MS, GRACE_MS, scoreCeiling } from './match3.js';
 
 const UIDS = [11, 22, 33];
 const room = {};
 
 const newSudoku = () => initGame('sudoku', UIDS, room);
+const newFewest = () => initGame('sudoku', UIDS, room, { sudokuMode: MODES.FEWEST });
 const newMatch3 = () => initGame('match3', UIDS, room);
 
 /** Fill a player's whole grid correctly, one legal entry at a time. */
@@ -33,6 +34,22 @@ function solveFor(game, uid, now = Date.now()) {
 		if (game.puzzle[i] !== 0) continue;
 		last = applySudokuFill(game, uid, i, game.solution[i], now);
 		assert.ok(last.ok && last.correct, `filling cell ${i} with the right digit must be accepted`);
+	}
+	return last;
+}
+
+/**
+ * Make `n` deliberate mistakes for `uid`, stepping the clock past each freeze.
+ * Always the same blank cell: a wrong digit is never placed, so the cell stays
+ * empty and re-usable, which keeps the grid untouched apart from the counter.
+ */
+function missFor(game, uid, n, start) {
+	const cell = game.puzzle.findIndex((v) => v === 0);
+	const wrong = (game.solution[cell] % 9) + 1; // never equal to the right digit
+	let last = null;
+	for (let k = 0; k < n; k++) {
+		last = applySudokuFill(game, uid, cell, wrong, start + k * FREEZE_MS);
+		assert.ok(last.ok && last.correct === false, 'a deliberate miss must register');
 	}
 	return last;
 }
@@ -210,6 +227,145 @@ function solveFor(game, uid, now = Date.now()) {
 	for (const i of blanks.slice(0, 5)) applySudokuFill(g, 11, i, g.solution[i]);
 	assert.deepEqual(winnerUids(g), [], 'partial progress is not a win');
 	assert.ok(progressOf(g.puzzle, g.boards[11].filled).done === 5);
+}
+
+/* --------------------- sudoku: fewest-mistakes mode ----------------------- */
+
+// (h2) THE REGRESSION THAT MATTERS: the default is still the original race.
+//      Everything below adds a second mode, and none of it may reach a room that
+//      did not ask for it.
+{
+	const g = newSudoku();
+	assert.equal(g.mode, MODES.SPEED, 'a game started without settings is a speed race');
+	const res = solveFor(g, 22, 1_000_000);
+	assert.ok(res.won, 'first finish wins');
+	assert.ok(res.ended, 'and ends the game, which is what settles the room');
+	assert.equal(g.result, 22);
+	assert.equal(g.boards[11].outAt, null, 'speed mode has no elimination');
+	assert.equal(g.boards[33].outAt, null);
+}
+
+// (o) fewest mode: completing does NOT end the game, it sets the bar. This is
+//     the whole difference — settling the room here would close it mid-race.
+{
+	const g = newFewest();
+	assert.equal(g.mode, MODES.FEWEST);
+	const t0 = 1_000_000;
+	missFor(g, 22, 2, t0);
+	const res = solveFor(g, 22, t0 + 10 * FREEZE_MS);
+	assert.ok(res.finished, '22 completed their grid');
+	assert.equal(res.ended, false, 'but the race is NOT over — the others play on');
+	assert.equal(g.result, null);
+	assert.ok(!g.endedAt);
+	assert.equal(sudokuLeader(g).mistakes, 2, 'their score is the bar to beat');
+
+	// and the players still going may still type
+	const blank = g.puzzle.findIndex((v) => v === 0);
+	assert.ok(applySudokuFill(g, 11, blank, g.solution[blank], t0 + 20 * FREEZE_MS).ok);
+}
+
+// (p) reaching the bar is elimination — a LOSS, not a draw. Finishing first is
+//     the tiebreak, so matching the leader's count is not beating it.
+{
+	const g = newFewest();
+	const t0 = 1_000_000;
+	missFor(g, 22, 2, t0);
+	solveFor(g, 22, t0 + 10 * FREEZE_MS); // bar: 2 mistakes
+
+	const t = t0 + 20 * FREEZE_MS;
+	missFor(g, 11, 1, t);
+	assert.equal(g.boards[11].outAt, null, 'one mistake is still under the bar');
+
+	const hit = missFor(g, 11, 1, t + FREEZE_MS);
+	assert.equal(hit.out, true, 'the second one reaches it, and that is elimination');
+	assert.ok(g.boards[11].outAt > 0);
+	assert.equal(g.boards[11].frozenUntil, 0, 'an eliminated player is not left on a countdown');
+
+	const blank = g.puzzle.findIndex((v) => v === 0);
+	assert.equal(
+		applySudokuFill(g, 11, blank, g.solution[blank], t + 9 * FREEZE_MS).ok,
+		false,
+		'and is refused thereafter'
+	);
+	assert.equal(g.result, null, 'the third player is still racing, so nothing is decided');
+}
+
+// (q) fewest mistakes wins — NOT first finish — and the game ends only once
+//     nobody is left playing.
+{
+	const g = newFewest();
+	const t0 = 1_000_000;
+	missFor(g, 22, 3, t0);
+	solveFor(g, 22, t0 + 10 * FREEZE_MS); // 22 finishes first, 3 mistakes
+
+	const t = t0 + 20 * FREEZE_MS;
+	missFor(g, 11, 1, t);
+	const win = solveFor(g, 11, t + 5 * FREEZE_MS); // finishes second, 1 mistake
+	assert.equal(win.ended, false, '33 is untouched and can still beat one mistake');
+
+	const end = applySudokuGiveUp(g, 33, t + 9 * FREEZE_MS);
+	assert.equal(end.ended, true, 'the last player stopping is what ends it');
+	assert.equal(g.result, 11, 'the fewest-mistakes finisher wins, not the first one');
+	assert.deepEqual(winnerUids(g), [11]);
+	assert.deepEqual(sudokuScores(g), { 11: 1, 22: 0, 33: 0 });
+}
+
+// (r) a flawless finish wins on the spot: nobody can get below zero, so every
+//     remaining player is eliminated in the same call.
+{
+	const g = newFewest();
+	const res = solveFor(g, 22, 1_000_000);
+	assert.equal(res.ended, true, 'zero mistakes cannot be beaten, so the game is over');
+	assert.equal(g.result, 22);
+	assert.ok(g.boards[11].outAt > 0 && g.boards[33].outAt > 0, 'everyone else is out at once');
+	assert.equal(g.boards[22].outAt, null, 'the winner FINISHED — "out" means stopped without it');
+}
+
+// (s) everybody conceding ends the game with no winner at all. This is the path
+//     that stops one player walking away from hanging the room forever.
+{
+	const g = newFewest();
+	assert.equal(applySudokuGiveUp(g, 11, 1).ended, false);
+	assert.equal(applySudokuGiveUp(g, 22, 2).ended, false);
+	assert.equal(applySudokuGiveUp(g, 33, 3).ended, true);
+
+	assert.equal(g.result, null, 'nobody finished: a real outcome with no winner');
+	assert.ok(g.endedAt > 0, 'but the game IS over — result alone cannot say so');
+	assert.deepEqual(winnerUids(g), [], 'so finishRoom credits nobody');
+	assert.deepEqual(sudokuScores(g), { 11: 0, 22: 0, 33: 0 });
+	assert.equal(applySudokuGiveUp(g, 11, 4).ok, false, 'and an ended game takes no more input');
+	const blank = g.puzzle.findIndex((v) => v === 0);
+	assert.equal(applySudokuFill(g, 11, blank, g.solution[blank], 5).ok, false);
+}
+
+// (s2) a player who already finished cannot concede, and a stranger cannot
+//      concede into someone else's race.
+{
+	const g = newFewest();
+	solveFor(g, 22, 1_000_000); // flawless: ends the game outright
+	assert.equal(applySudokuGiveUp(g, 22, 2_000_000).ok, false);
+	assert.equal(applySudokuGiveUp(newFewest(), 4242).ok, false, 'a stranger is not a player');
+}
+
+// (t) THE SECOND LEAK TEST — spectating widens the projection by exactly one
+//     step. A player still racing must never see a rival's digits; a player
+//     whose own game is over may, because they have no move left to make.
+{
+	const g = newFewest();
+	const t0 = 1_000_000;
+	const blanks = g.puzzle.map((v, i) => (v === 0 ? i : -1)).filter((i) => i >= 0);
+	for (const i of blanks.slice(0, 6)) applySudokuFill(g, 33, i, g.solution[i], t0);
+
+	assert.equal(gameView(g, 11).boards[33].filled, undefined, 'a live player sees no rival digits');
+
+	applySudokuGiveUp(g, 11, t0);
+	const watch = gameView(g, 11);
+	assert.equal(Object.keys(watch.boards[33].filled).length, 6, 'a player who is out may watch');
+	assert.equal(watch.boards[33].frozenUntil, undefined, 'but gets no freeze they cannot act on');
+	assert.ok(!('solution' in watch), 'and never the answer key, whatever else changes');
+
+	assert.equal(gameView(g, 22).boards[33].filled, undefined, 'nobody else is widened with them');
+	assert.equal(gameView(g, 999).boards[33].filled, undefined, 'and a room spectator stays blind');
 }
 
 /* ------------------------------ match-3 rules ----------------------------- */

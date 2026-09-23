@@ -17,7 +17,8 @@ import {
 	ludoLegalMoves
 } from '../ludo-rules.js';
 import {
-	generate as sudokuGenerate, progressOf, isComplete, FREEZE_MS as SUDOKU_FREEZE_MS
+	generate as sudokuGenerate, progressOf, isComplete, FREEZE_MS as SUDOKU_FREEZE_MS,
+	MODES as SUDOKU_MODES
 } from './sudoku.js';
 import {
 	ROUND_MS as MATCH3_ROUND_MS, GRACE_MS as MATCH3_GRACE_MS, scoreCeiling
@@ -33,7 +34,12 @@ export { blackjackScores };
 
 /* --------------------------------- init ---------------------------------- */
 
-export function initGame(gameType, playerUids, room) {
+/**
+ * `settings` carries the host's per-game choices for the games that have any.
+ * Optional and defaulted, so the three-argument callers that predate it keep
+ * working; a game that reads nothing from it is unaffected.
+ */
+export function initGame(gameType, playerUids, room, settings = {}) {
 	if (gameType === 'chess') {
 		if (playerUids.length !== 2) throw httpError(400, 'Chess needs exactly 2 players');
 		return {
@@ -134,14 +140,24 @@ export function initGame(gameType, playerUids, room) {
 			players: playerUids,
 			seed,
 			difficulty,
+			// 'speed'  — first to complete wins, and the race ends there.
+			// 'fewest' — fewest mistakes wins; see applySudokuFill for the full rule.
+			// Anything unrecognised falls back to the original behaviour rather than
+			// inventing a third mode out of a typo.
+			mode: settings.sudokuMode === SUDOKU_MODES.FEWEST ? SUDOKU_MODES.FEWEST : SUDOKU_MODES.SPEED,
 			puzzle, // public: the dealt grid, identical for everyone
 			solution, // SECRET — stripped by gameView, never serialized to a client
 			startedAt: Date.now(),
-			// per-player sub-state; nobody ever writes anyone else's entry
+			// per-player sub-state; nobody ever writes anyone else's entry.
+			// doneAt = completed the grid. outAt = stopped without completing it
+			// (eliminated on mistakes, or conceded). The two are never both set.
 			boards: Object.fromEntries(
-				playerUids.map((u) => [u, { filled: {}, mistakes: 0, frozenUntil: 0, doneAt: null }])
+				playerUids.map((u) => [
+					u,
+					{ filled: {}, mistakes: 0, frozenUntil: 0, doneAt: null, outAt: null, gaveUp: false }
+				])
 			),
-			result: null // winner uid once someone completes their grid
+			result: null // winner uid once the game ends; null if nobody finished
 		};
 	}
 	if (gameType === 'match3') {
@@ -611,8 +627,9 @@ export function winnerUids(game) {
 			.map(Number);
 	}
 	if (game.type === 'sudoku') {
-		// The race ends the moment someone completes their grid, so there is
-		// exactly one winner and it is recorded in `result`.
+		// Whichever mode, the ending is recorded in `result`: the first to complete
+		// in speed mode, the fewest-mistakes finisher in the other. Null when every
+		// player conceded without finishing — a real outcome with no winner.
 		return game.result ? [game.result] : [];
 	}
 	if (game.type === 'birdsort') {
@@ -645,6 +662,76 @@ export function winnerUids(game) {
    the caller decides what "now" means and the check script can pin the edges. */
 
 /**
+ * Is the whole sudoku game over?
+ *
+ * NOT `!!game.result` — a game everybody conceded ends with no winner at all, so
+ * `result` stays null and `endedAt` is the only thing that distinguishes "over,
+ * nobody won" from "still being played". Every guard has to ask this and not the
+ * result, or a finished game would keep accepting digits.
+ */
+export const sudokuOver = (game) => !!(game?.result || game?.endedAt);
+
+/**
+ * The finisher to beat: fewest mistakes, ties broken by whoever got there first.
+ * Null until somebody completes a grid.
+ *
+ * The tiebreak is the whole reason finishing first is worth anything in fewest-
+ * mistakes mode — a later player who merely MATCHES this count has not beaten it.
+ */
+export function sudokuLeader(game) {
+	let best = null;
+	for (const [uid, b] of Object.entries(game?.boards || {})) {
+		if (!b?.doneAt) continue;
+		const mistakes = b.mistakes || 0;
+		if (!best || mistakes < best.mistakes || (mistakes === best.mistakes && b.doneAt < best.doneAt)) {
+			best = { uid: Number(uid), mistakes, doneAt: b.doneAt };
+		}
+	}
+	return best;
+}
+
+/**
+ * End the game once nobody is left playing.
+ *
+ * Safe to call on every request — a no-op before the last board stops and after
+ * the game has ended — and returns true ONLY on the call that ends it, which is
+ * what tells the route to settle the room. Same shape as closeMatch3 and
+ * closeBirdsort, for the same reason: the caller decides what "now" means.
+ *
+ * A game where everyone conceded without finishing ends with `result` null. That
+ * is a real outcome, not a bug: finishRoom guards its wins tally on a non-empty
+ * winners list, so the room finishes and credits nobody.
+ */
+export function closeSudoku(game, now = Date.now()) {
+	if (!game || game.type !== 'sudoku' || sudokuOver(game)) return false;
+	const boards = Object.values(game.boards || {});
+	if (!boards.length) return false;
+	if (boards.some((b) => !b?.doneAt && !b?.outAt)) return false; // someone is still going
+	const leader = sudokuLeader(game);
+	game.result = leader ? leader.uid : null;
+	game.endedAt = now;
+	return true;
+}
+
+/**
+ * Concede. Available in both modes: without it one player who walks away leaves
+ * a fewest-mistakes game with nobody able to end it, and there is no alarm here
+ * by design (see the note on closeMatch3).
+ */
+export function applySudokuGiveUp(game, uid, now = Date.now()) {
+	const board = game?.boards?.[uid];
+	if (!board) return { ok: false, status: 403, error: 'Not a player in this game' };
+	if (sudokuOver(game)) return { ok: false, status: 409, error: 'The race is over' };
+	if (board.doneAt) return { ok: false, status: 409, error: 'You have already finished' };
+	if (board.outAt) return { ok: false, status: 409, error: 'You are already out' };
+
+	board.outAt = now;
+	board.gaveUp = true;
+	board.frozenUntil = 0; // nothing left to freeze
+	return { ok: true, ended: closeSudoku(game, now) };
+}
+
+/**
  * Apply one sudoku entry for `uid`.
  *
  * A wrong digit is REJECTED, not placed: the grid therefore only ever holds
@@ -652,12 +739,18 @@ export function winnerUids(game) {
  * filled" without re-deriving the solution client-side. The cost is a freeze,
  * enforced here rather than in the UI — a client that ignores its own countdown
  * still gets refused.
+ *
+ * In `fewest` mode completing a grid does not end the game — it sets the bar.
+ * Everyone still playing must finish with STRICTLY fewer mistakes; the moment
+ * they match the bar they are out, because from there they can no longer get
+ * below it. A flawless finish therefore wins on the spot: nobody can beat zero.
  */
 export function applySudokuFill(game, uid, cell, digit, now = Date.now()) {
 	const board = game?.boards?.[uid];
 	if (!board) return { ok: false, status: 403, error: 'Not a player in this game' };
-	if (game.result) return { ok: false, status: 409, error: 'The race is over' };
+	if (sudokuOver(game)) return { ok: false, status: 409, error: 'The race is over' };
 	if (board.doneAt) return { ok: false, status: 409, error: 'You have already finished' };
+	if (board.outAt) return { ok: false, status: 409, error: 'You are out of this race' };
 
 	/* parseInt for the non-number cases, NOT Number(): `Number(null)` and
 	   `Number('')` are both 0, which is a valid cell index — so a request with a
@@ -674,19 +767,60 @@ export function applySudokuFill(game, uid, cell, digit, now = Date.now()) {
 		return { ok: false, status: 429, code: 'frozen', error: 'Still frozen', frozenUntil: board.frozenUntil };
 	}
 
+	const fewest = game.mode === SUDOKU_MODES.FEWEST;
+
 	if (game.solution[i] !== d) {
 		board.mistakes = (board.mistakes || 0) + 1;
 		board.frozenUntil = now + SUDOKU_FREEZE_MS;
-		return { ok: true, correct: false, frozenUntil: board.frozenUntil, mistakes: board.mistakes };
+		if (fewest) {
+			// Reaching the bar is elimination, not a draw: from here this player
+			// cannot finish strictly below it, so there is nothing left to play for.
+			const leader = sudokuLeader(game);
+			if (leader && board.mistakes >= leader.mistakes) {
+				board.outAt = now;
+				board.frozenUntil = 0; // out — a countdown would be theatre
+			}
+		}
+		return {
+			ok: true,
+			correct: false,
+			frozenUntil: board.frozenUntil,
+			mistakes: board.mistakes,
+			out: !!board.outAt,
+			ended: closeSudoku(game, now)
+		};
 	}
 
 	board.filled = { ...(board.filled || {}), [i]: d };
 	if (isComplete(game.puzzle, board.filled)) {
 		board.doneAt = now;
-		// First to complete wins outright; a later finisher cannot displace them.
-		if (!game.result) game.result = Number(uid);
+		if (fewest) {
+			// Everyone still playing who can no longer beat this score is out. Only
+			// live boards: an EARLIER finisher with more mistakes is not "out", they
+			// simply lose the leader comparison — outAt means stopped without
+			// finishing, and blurring that would corrupt closeSudoku's tally.
+			for (const b of Object.values(game.boards || {})) {
+				if (b === board || b.doneAt || b.outAt) continue;
+				if ((b.mistakes || 0) >= (board.mistakes || 0)) {
+					b.outAt = now;
+					b.frozenUntil = 0;
+				}
+			}
+		} else if (!game.result) {
+			// Speed: first to complete wins outright, a later finisher cannot
+			// displace them, and the race ends right here.
+			game.result = Number(uid);
+			game.endedAt = now;
+		}
 	}
-	return { ok: true, correct: true, finished: !!board.doneAt, won: game.result === Number(uid) };
+	return {
+		ok: true,
+		correct: true,
+		finished: !!board.doneAt,
+		mistakes: board.mistakes || 0,
+		ended: closeSudoku(game, now) || game.endedAt === now,
+		won: game.result === Number(uid)
+	};
 }
 
 /**
@@ -882,6 +1016,17 @@ export function gameView(game, uid) {
  */
 function sudokuView(game, uid) {
 	const me = String(uid);
+	/* The one exception to the paragraph above: a viewer whose OWN game is over —
+	   finished, eliminated or conceded — may watch the rest, so their view carries
+	   everyone's digits. Nothing can leak to a player who has no move left to make.
+	   `sudokuOver` and NOT `game.result` is load-bearing: both modes set result and
+	   endedAt only when the whole game has ended, so this cannot widen while anyone
+	   still has a move to make. It is what lets a speed-mode loser — neither done
+	   nor out — look at the winning grid afterwards. A room spectator holds no
+	   board at all, so `mine` is undefined and they see nothing until then. */
+	const mine = game.boards?.[me];
+	const mayWatch = !!(mine?.doneAt || mine?.outAt) || sudokuOver(game);
+
 	const boards = {};
 	for (const [id, b] of Object.entries(game.boards || {})) {
 		const progress = progressOf(game.puzzle, b?.filled);
@@ -890,10 +1035,19 @@ function sudokuView(game, uid) {
 			total: progress.total,
 			pct: progress.pct,
 			mistakes: b?.mistakes || 0,
-			doneAt: b?.doneAt ?? null
+			doneAt: b?.doneAt ?? null,
+			outAt: b?.outAt ?? null,
+			gaveUp: !!b?.gaveUp
 		};
-		// own board carries the actual digits and the freeze the UI must honour
-		boards[id] = id === me ? { ...shared, filled: b?.filled || {}, frozenUntil: b?.frozenUntil || 0 } : shared;
+		if (id === me) {
+			// own board carries the actual digits and the freeze the UI must honour
+			boards[id] = { ...shared, filled: b?.filled || {}, frozenUntil: b?.frozenUntil || 0 };
+		} else {
+			// a watched board carries digits but NOT frozenUntil: the watcher cannot
+			// type into it, and the extra field would only muddle the board's own
+			// `locked` derivation if the props were ever crossed
+			boards[id] = mayWatch ? { ...shared, filled: b?.filled || {} } : shared;
+		}
 	}
 	const { solution, ...rest } = game;
 	return { ...rest, boards };

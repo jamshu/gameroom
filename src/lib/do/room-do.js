@@ -6,7 +6,7 @@
 // the SvelteKit build where neither resolves; `check:noenv` enforces it.
 import {
 	stateView, resolveClaims, filterPickRows, syncVoiceSince, VOICE_CAP,
-	applySudokuFill, applyMatch3Finish, closeMatch3, applyBirdsortMove, closeBirdsort
+	applySudokuFill, applySudokuGiveUp, applyMatch3Finish, closeMatch3, applyBirdsortMove, closeBirdsort
 } from '../shared/gamelogic.js';
 import {
 	migrate, kvGet, kvSet, seedSequence,
@@ -45,7 +45,10 @@ const ORPHAN_CHECK_EVERY_MS = 300_000;
 // `tick` is deliberately absent: it is ephemeral score chatter, and letting it
 // flip a room to source-of-truth would transfer ownership on a frame that writes
 // nothing — the same reason chat and aim are not here.
-const OWNING_OPS = new Set(['setState', 'append', 'thiefPick', 'voice', 'sudokuFill', 'match3Finish', 'birdsortMove']);
+const OWNING_OPS = new Set([
+	'setState', 'append', 'thiefPick', 'voice', 'sudokuFill', 'sudokuGiveUp',
+	'match3Finish', 'birdsortMove'
+]);
 
 export class RoomDO {
 	constructor(ctx, env) {
@@ -675,6 +678,8 @@ export class RoomDO {
 				return this.raceWrite('sudoku', (game) =>
 					applySudokuFill(game, Number(op.uid), op.cell, op.digit)
 				);
+			case 'sudokuGiveUp':
+				return this.raceWrite('sudoku', (game) => applySudokuGiveUp(game, Number(op.uid)));
 			case 'birdsortMove':
 				return this.raceWrite('birdsort', (game) => {
 					const res = applyBirdsortMove(game, Number(op.uid), op.from, op.to);

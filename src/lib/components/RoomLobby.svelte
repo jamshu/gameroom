@@ -4,6 +4,7 @@
 	import UserPicker from './UserPicker.svelte';
 	import { api } from '$lib/api.js';
 	import { GAMES, gameById, seatedPlayerIds, playerCapacity } from '$lib/games.js';
+	import { MODES as SUDOKU_MODES, MODE_LABELS as SUDOKU_MODE_LABELS } from '$lib/shared/sudoku.js';
 	import { user } from '$lib/stores/auth.js';
 	import { following, follow } from '$lib/stores/follow.js';
 
@@ -212,11 +213,16 @@
 		}
 	}
 
+	/* The sudoku win condition. Host-only and sent with `start` rather than stored
+	   on the room row: it rides in the state blob, so it needs no Odoo column (see
+	   the note in start/+server.js). Ignored by the server for every other game. */
+	let pickSudokuMode = $state(SUDOKU_MODES.SPEED);
+
 	async function start() {
 		error = '';
 		starting = true;
 		try {
-			await store.post('start', {});
+			await store.post('start', { sudokuMode: pickSudokuMode });
 		} catch (e) {
 			error = e.message;
 		} finally {
@@ -427,6 +433,35 @@
 			</p>
 		{/if}
 
+		{#if room.gameType === 'sudoku'}
+			<!-- Win condition, chosen at start and fixed for the game. Only the host
+			     sees this block, which is the same place every other pre-game setting
+			     lives. -->
+			<div class="sudoku-mode">
+				<span class="muted">How it's won</span>
+				<div class="mode-opts" role="radiogroup" aria-label="Sudoku win condition">
+					{#each [SUDOKU_MODES.SPEED, SUDOKU_MODES.FEWEST] as m}
+						<button
+							type="button"
+							class="btn btn--sm"
+							class:btn--primary={pickSudokuMode === m}
+							class:btn--ghost={pickSudokuMode !== m}
+							role="radio"
+							aria-checked={pickSudokuMode === m}
+							onclick={() => (pickSudokuMode = m)}
+						>
+							{SUDOKU_MODE_LABELS[m]}
+						</button>
+					{/each}
+				</div>
+				<p class="muted mode-hint">
+					{pickSudokuMode === SUDOKU_MODES.FEWEST
+						? 'Finishing first sets the bar — everyone else keeps playing and has to finish with fewer mistakes. Reach the bar and you are out.'
+						: 'First player to complete the grid wins and the race ends there.'}
+				</p>
+			</div>
+		{/if}
+
 		<button class="btn btn--primary" style="margin-top:18px;" onclick={start} disabled={starting}>
 			<!-- thief finder has a second, in-game "Start game" button, so this one
 			     opens the table rather than claiming to start the game twice -->
@@ -526,6 +561,21 @@
 	}
 	.switch-row .draws {
 		flex: 0 1 120px;
+	}
+	.sudoku-mode {
+		display: flex;
+		flex-direction: column;
+		gap: 6px;
+		margin-top: 16px;
+	}
+	.mode-opts {
+		display: flex;
+		gap: 6px;
+		flex-wrap: wrap;
+	}
+	.mode-hint {
+		margin: 0;
+		font-size: 0.8rem;
 	}
 	.dot {
 		width: 9px;

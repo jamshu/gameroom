@@ -1,14 +1,19 @@
 import { json } from '@sveltejs/kit';
 import { requireHost, appendEvent, parseState, writeState, pushRoster, jsonError, httpError } from '$lib/server/room.js';
 import { initGame, stateView } from '$lib/server/gamelogic.js';
+import { MODES as SUDOKU_MODES } from '$lib/shared/sudoku.js';
 
 export const prerender = false;
 
 /** Host starts the game with the accepted players. */
-export async function POST({ params, cookies }) {
+export async function POST({ params, request, cookies }) {
 	try {
 		const { uid, room, members } = await requireHost(cookies, params.id);
 		if (room.x_studio_status !== 'lobby') throw httpError(409, 'Game already started');
+		/* Optional: callers that predate the sudoku mode send no body at all, and
+		   `request.json()` throws on an empty one — so a missing body has to read as
+		   "no settings", not as a failed start. */
+		const body = await request.json().catch(() => ({}));
 
 		const playerUids = members
 			.filter((m) => m.x_studio_status === 'accepted' && m.x_studio_role === 'player')
@@ -21,7 +26,14 @@ export async function POST({ params, cookies }) {
 			playerUids.sort((a, b) => (a === state.nextWhiteUid ? -1 : b === state.nextWhiteUid ? 1 : 0));
 		}
 		delete state.nextWhiteUid;
-		state.game = initGame(room.x_studio_game_type, playerUids, room);
+		/* The sudoku win condition comes from the host's lobby pick and is NOT
+		   persisted anywhere: it needs no Odoo column, and stateView is a strict
+		   allowlist that would never carry it back to the lobby to re-seed the
+		   control. Deliberately re-chosen per game rather than remembered badly —
+		   "play again" returns to the lobby, so the host always sees the picker
+		   before a start. Unrecognised values fall back to the original race. */
+		const sudokuMode = body?.sudokuMode === SUDOKU_MODES.FEWEST ? SUDOKU_MODES.FEWEST : SUDOKU_MODES.SPEED;
+		state.game = initGame(room.x_studio_game_type, playerUids, room, { sudokuMode });
 		await writeState(params.id, state, { x_studio_status: 'playing' });
 		await appendEvent(params.id, 'system', { kind: 'game-started', players: playerUids }, uid);
 		// the pushed state carries the game, but `lobby → playing` lives on the room

@@ -136,6 +136,48 @@ describe('sudokuFill', () => {
 		expect((await stateOf(stub)).game.result).toBe(20);
 	});
 
+	it('runs the fewest-mistakes mode and its give-up through the object', async () => {
+		// The mode reaches the object inside the seeded state, so this is also the
+		// check that initGame's settings survive the round trip into storage.
+		const stub = room('race-fewest');
+		const game = initGame('sudoku', PLAYERS, {}, { sudokuMode: 'fewest' });
+		expect(game.mode).toBe('fewest');
+		await seedOwned(stub, game);
+		const cells = blanksOf(game);
+
+		// 20 completes flawlessly — which in this mode ends the game outright,
+		// because nobody can finish below zero mistakes.
+		let last;
+		for (const cell of cells) {
+			last = await apply(stub, { op: 'sudokuFill', uid: 20, cell, digit: game.solution[cell] });
+			expect(last.ok).toBe(true);
+		}
+		expect(last.ended).toBe(true);
+
+		const after = await stateOf(stub);
+		expect(after.game.result).toBe(20);
+		expect(after.game.boards[7].outAt).toBeGreaterThan(0);
+		// and conceding into a game that has already ended is refused
+		expect((await apply(stub, { op: 'sudokuGiveUp', uid: 7 })).ok).toBe(false);
+	});
+
+	it('a concession ends the game once nobody is left playing', async () => {
+		const stub = room('race-giveup');
+		const game = initGame('sudoku', PLAYERS, {}, { sudokuMode: 'fewest' });
+		await seedOwned(stub, game);
+
+		const quits = [];
+		for (const uid of PLAYERS) quits.push(await apply(stub, { op: 'sudokuGiveUp', uid }));
+		expect(quits.slice(0, -1).every((r) => r.ok && !r.ended)).toBe(true);
+		expect(quits.at(-1).ended).toBe(true);
+
+		const after = await stateOf(stub);
+		expect(after.game.result).toBeNull();
+		expect(after.game.endedAt).toBeGreaterThan(0);
+		// every concession is a real write: none was dropped or double-counted
+		expect(after.v).toBe(1 + PLAYERS.length);
+	});
+
 	it('refuses to touch a room whose game is not sudoku', async () => {
 		const stub = room('race-wrongtype');
 		await seedOwned(stub, initGame('match3', PLAYERS, {}));

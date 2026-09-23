@@ -135,8 +135,10 @@
 	.solo {
 		/* full canvas: bounded only by width and by keeping the keypad in view
 		   (svh), with the controls folded into the header menu so they cost no
-		   vertical room */
-		--board-cap: min(94vw, calc(100svh - 190px), 860px);
+		   vertical room. The subtrahend is the header plus the keypad: the pad is
+		   two rows of tall keys (~130px), so it is most of this number — shrink the
+		   keys and this has to come down with them. */
+		--board-cap: min(94vw, calc(100svh - 280px), 860px);
 		display: flex;
 		flex-direction: column;
 		gap: 12px;

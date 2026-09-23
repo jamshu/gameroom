@@ -1,14 +1,7 @@
 import { json } from '@sveltejs/kit';
-import {
-	requireMember,
-	parseState,
-	writeState,
-	appendEvent,
-	finishRoom,
-	jsonError,
-	httpError
-} from '$lib/server/room.js';
-import { stateView, applySudokuFill, sudokuScores, winnerUids } from '$lib/server/gamelogic.js';
+import { requireMember, parseState, writeState, jsonError, httpError } from '$lib/server/room.js';
+import { stateView, applySudokuFill } from '$lib/server/gamelogic.js';
+import { settleSudoku as settle } from '../settle.js';
 import { isDoRoom } from '$lib/server/doflag.js';
 import { doOp, isEvacuated } from '$lib/server/dostub.js';
 
@@ -38,10 +31,13 @@ export async function POST({ params, request, cookies }) {
 		if (isDoRoom(params.id)) {
 			const res = await doOp(params.id, { op: 'sudokuFill', uid, cell, digit });
 			if (res?.ok) {
-				// The room only finishes when this fill completed a grid. Scoring stays
-				// on the seam rather than in the object because finishRoom writes member
-				// rows in Odoo, which the object deliberately does not do.
-				if (res.won) await settle(params.id, res.state, members, room, uid);
+				/* The room finishes when this fill ENDED THE GAME — not merely when it
+				   completed a grid. In fewest-mistakes mode the first finisher only sets
+				   the bar and the others play on, so settling on "won" would close the
+				   room with the race still running. Scoring stays on the seam rather
+				   than in the object because finishRoom writes member rows in Odoo,
+				   which the object deliberately does not do. */
+				if (res.ended) await settle(params.id, res.state, members, room, uid);
 				return json({
 					ok: true,
 					correct: res.correct,
@@ -70,7 +66,7 @@ export async function POST({ params, request, cookies }) {
 		   fill is REFUSED rather than silently ordered — the player retypes the
 		   digit. Degraded, but only ever reached while a room is evacuated. */
 		await writeState(params.id, state, {}, { guardVersion: true });
-		if (res.won) await settle(params.id, state, members, room, uid);
+		if (res.ended) await settle(params.id, state, members, room, uid);
 
 		return json({
 			ok: true,
@@ -85,24 +81,3 @@ export async function POST({ params, request, cookies }) {
 	}
 }
 
-/** Credit the win and announce it. Shared by both paths so they cannot drift. */
-async function settle(roomId, state, members, room, uid) {
-	const game = state?.game;
-	if (!game) return;
-	await finishRoom(roomId, members, sudokuScores(game), room, {
-		state,
-		winners: winnerUids(game)
-	});
-	await appendEvent(
-		roomId,
-		'system',
-		{
-			kind: 'game-over',
-			result: game.result,
-			by: 'solved',
-			endReason: 'solved',
-			winnerUid: game.result ?? null
-		},
-		uid
-	);
-}

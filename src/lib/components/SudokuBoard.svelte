@@ -13,6 +13,7 @@
 	import { onDestroy } from 'svelte';
 	import { playCorrect, playWrong, arm } from '$lib/sound.js';
 	import { rowOf, colOf, boxOf, progressOf } from '$lib/shared/sudoku.js';
+	import { createSudokuTheme, SUDOKU_THEMES } from '$lib/sudokuthemes.svelte.js';
 
 	let {
 		puzzle,
@@ -24,6 +25,18 @@
 		rivals = [],
 		onFill
 	} = $props();
+
+	// Per-device, not per-game: the picker lives here so the solo page and the
+	// race both get it from the one shared component.
+	const theme = createSudokuTheme();
+	let themeMenu = $state(null);
+
+	/** Pick and close. The popover hangs directly over the grid's top rows, so
+	 *  leaving it open would put cells behind something untappable. */
+	function pickTheme(id) {
+		theme.set(id);
+		if (themeMenu) themeMenu.open = false;
+	}
 
 	let selected = $state(null);
 	let wrongAt = $state(null); // cell index flashing red
@@ -154,7 +167,7 @@
 
 <svelte:window on:keydown={onKey} />
 
-<div class="sudoku">
+<div class="sudoku" style={theme.style}>
 	<div class="hud">
 		<span class="stat" title="Cells completed">
 			<strong>{progress.pct}%</strong>
@@ -166,15 +179,39 @@
 		{#if isFrozen}
 			<span class="stat stat--frozen">❄ {(frozenMs / 1000).toFixed(1)}s</span>
 		{/if}
+		<details class="theme-menu" bind:this={themeMenu}>
+			<summary class="stat" title="Board theme">🎨</summary>
+			<div class="menu-pop card">
+				<span class="menu-label">Board theme</span>
+				<div class="swatches" role="radiogroup" aria-label="Board theme">
+					{#each SUDOKU_THEMES as t (t.id)}
+						<button
+							type="button"
+							class="swatch"
+							class:on={theme.id === t.id}
+							style="background:{t.swatch}"
+							role="radio"
+							aria-checked={theme.id === t.id}
+							aria-label={t.label}
+							title={t.label}
+							onclick={() => pickTheme(t.id)}
+						></button>
+					{/each}
+				</div>
+			</div>
+		</details>
 	</div>
 
 	{#if rivals.length}
 		<ul class="rivals">
 			{#each rivals as r (r.uid)}
-				<li class:done={r.done}>
+				<li class:done={r.done} class:out={r.out}>
 					<span class="rname">{r.name}</span>
 					<span class="bar"><i style="width:{r.pct}%"></i></span>
-					<span class="rpct">{r.done ? '✓' : `${r.pct}%`}</span>
+					<!-- mistakes matter in fewest-mistakes mode and are worth seeing in
+					     either, so the ticker carries them next to the progress -->
+					<span class="rmiss" class:some={r.mistakes > 0} title="Wrong entries">✗{r.mistakes}</span>
+					<span class="rpct">{r.done ? '✓' : r.out ? '—' : `${r.pct}%`}</span>
 				</li>
 			{/each}
 		</ul>
@@ -226,6 +263,19 @@
 		   without this, a centred flex host shrinks us to content and the board
 		   never reaches --board-cap */
 		width: 100%;
+
+		/* Board palette. Every one of these falls back to the app's own token, so
+		   the default theme ("classic") is the absence of an override and still
+		   follows light/dark. A picked theme sets the same names inline on this
+		   element — see sudokuthemes.svelte.js. */
+		--sk-surface: var(--surface);
+		--sk-given: var(--text);
+		--sk-entry: var(--accent);
+		--sk-accent: var(--accent);
+		--sk-line: var(--border);
+		--sk-key-bg: var(--surface-2);
+		--sk-key-fg: var(--text);
+		--sk-key-line: var(--border);
 	}
 
 	.hud {
@@ -256,6 +306,50 @@
 		color: var(--red);
 		border-color: color-mix(in srgb, var(--red) 55%, transparent);
 		background: color-mix(in srgb, var(--red) 14%, transparent);
+	}
+
+	/* theme picker — folded into a popover so it costs the HUD one chip */
+	.theme-menu {
+		position: relative;
+	}
+	.theme-menu > summary {
+		list-style: none;
+		cursor: pointer;
+	}
+	.theme-menu > summary::-webkit-details-marker {
+		display: none;
+	}
+	.menu-pop {
+		position: absolute;
+		right: 0;
+		top: calc(100% + 6px);
+		z-index: 20;
+		display: flex;
+		flex-direction: column;
+		gap: 8px;
+		padding: 12px;
+		box-shadow: var(--shadow-lg);
+	}
+	.menu-label {
+		font-size: 0.8rem;
+		color: var(--text-dim);
+		white-space: nowrap;
+	}
+	.swatches {
+		display: flex;
+		gap: 6px;
+	}
+	.swatch {
+		all: unset;
+		width: 26px;
+		height: 26px;
+		border-radius: var(--radius-sm);
+		border: 2px solid var(--border);
+		cursor: pointer;
+	}
+	.swatch.on {
+		border-color: var(--accent);
+		outline: 2px solid color-mix(in srgb, var(--accent) 45%, transparent);
 	}
 
 	/* rival progress — the race ticker. Hidden entirely in solo (empty array). */
@@ -299,6 +393,23 @@
 	.rivals li.done .bar i {
 		background: var(--green, #22c55e);
 	}
+	/* out of the race — the bar stops meaning "how close", so it greys out */
+	.rivals li.out {
+		opacity: 0.55;
+	}
+	.rivals li.out .bar i {
+		background: var(--text-dim);
+	}
+	.rmiss {
+		flex: 0 0 2.2em;
+		text-align: right;
+		font-variant-numeric: tabular-nums;
+		opacity: 0.7;
+	}
+	.rmiss.some {
+		color: var(--red);
+		opacity: 1;
+	}
 	.rpct {
 		flex: 0 0 2.5em;
 		text-align: right;
@@ -311,10 +422,10 @@
 		aspect-ratio: 1;
 		width: 100%;
 		max-width: var(--board-cap, 520px);
-		background: var(--border);
+		background: var(--sk-line);
 		gap: 1px;
 		padding: 2px;
-		border: 3px solid color-mix(in srgb, var(--border) 55%, #000);
+		border: 3px solid color-mix(in srgb, var(--sk-line) 55%, #000);
 		border-radius: var(--radius-sm);
 		box-shadow: var(--shadow-lg);
 		/* digits size against the BOARD, not the viewport, so the same component
@@ -329,8 +440,8 @@
 		all: unset;
 		display: grid;
 		place-items: center;
-		background: var(--surface);
-		color: var(--accent);
+		background: var(--sk-surface);
+		color: var(--sk-entry);
 		font-weight: 600;
 		font-size: clamp(0.7rem, 5cqw, 1.5rem);
 		cursor: pointer;
@@ -339,34 +450,34 @@
 	}
 	/* the 3x3 box seams — a thicker edge on every third row/column */
 	.cell.r3 {
-		box-shadow: inset 0 -2px 0 0 color-mix(in srgb, var(--border) 90%, #000);
+		box-shadow: inset 0 -2px 0 0 color-mix(in srgb, var(--sk-line) 90%, #000);
 	}
 	.cell.c3 {
-		box-shadow: inset -2px 0 0 0 color-mix(in srgb, var(--border) 90%, #000);
+		box-shadow: inset -2px 0 0 0 color-mix(in srgb, var(--sk-line) 90%, #000);
 	}
 	.cell.r3.c3 {
 		box-shadow:
-			inset 0 -2px 0 0 color-mix(in srgb, var(--border) 90%, #000),
-			inset -2px 0 0 0 color-mix(in srgb, var(--border) 90%, #000);
+			inset 0 -2px 0 0 color-mix(in srgb, var(--sk-line) 90%, #000),
+			inset -2px 0 0 0 color-mix(in srgb, var(--sk-line) 90%, #000);
 	}
 	.cell.given {
-		color: var(--text);
+		color: var(--sk-given);
 		font-weight: 800;
 		cursor: default;
 	}
 	.cell.peer {
-		background: color-mix(in srgb, var(--accent) 7%, var(--surface));
+		background: color-mix(in srgb, var(--sk-accent) 7%, var(--sk-surface));
 	}
 	.cell.same {
-		background: color-mix(in srgb, var(--accent) 20%, var(--surface));
+		background: color-mix(in srgb, var(--sk-accent) 20%, var(--sk-surface));
 	}
 	.cell.sel {
-		background: color-mix(in srgb, var(--accent) 32%, var(--surface));
-		outline: 2px solid var(--accent);
+		background: color-mix(in srgb, var(--sk-accent) 32%, var(--sk-surface));
+		outline: 2px solid var(--sk-accent);
 		outline-offset: -2px;
 	}
 	.cell.wrong {
-		background: color-mix(in srgb, var(--red) 30%, var(--surface));
+		background: color-mix(in srgb, var(--red) 30%, var(--sk-surface));
 		color: var(--red);
 		animation: shake 0.3s;
 	}
@@ -378,22 +489,27 @@
 		.cell.wrong { animation: none; }
 	}
 
+	/* Five across, so the nine keys take two rows and each one is roughly twice
+	   the width it had at repeat(9). The ninth key lands in row 2 column 4 and
+	   leaves column 5 empty — deliberate: stretching or centring the short row
+	   would move every key's position between the two rows. */
 	.pad {
 		display: grid;
-		grid-template-columns: repeat(9, 1fr);
-		gap: 4px;
+		grid-template-columns: repeat(5, 1fr);
+		gap: 6px;
 		width: 100%;
 		max-width: var(--board-cap, 520px);
 	}
 	.key {
 		all: unset;
 		text-align: center;
-		padding: 10px 0;
+		padding: 18px 0;
 		border-radius: var(--radius-sm);
-		background: var(--surface-2);
-		border: 1px solid var(--border);
-		color: var(--text);
+		background: var(--sk-key-bg);
+		border: 1px solid var(--sk-key-line);
+		color: var(--sk-key-fg);
 		font-weight: 700;
+		font-size: 1.35rem;
 		cursor: pointer;
 		font-variant-numeric: tabular-nums;
 	}

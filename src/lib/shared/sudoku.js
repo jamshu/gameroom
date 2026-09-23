@@ -43,6 +43,23 @@ export const GIVENS = { easy: 45, medium: 36, hard: 30 };
 export const DIFFICULTIES = Object.keys(GIVENS);
 
 /**
+ * How a race is won.
+ *
+ *   speed  — first player to complete their grid wins, and the race ends there.
+ *   fewest — fewest mistakes wins. Completing does NOT end the game: the
+ *            finisher's mistake count becomes the bar, and anyone still playing
+ *            has to beat it strictly. Reaching it is a loss, not a draw, because
+ *            finishing first is the tiebreak.
+ *
+ * Spelled out here rather than as bare strings at the call sites: the mode is
+ * chosen in the lobby, stored in the game state, read by the server arbiter and
+ * rendered by two components, and a typo in any one of them would silently pick
+ * the other rule.
+ */
+export const MODES = { SPEED: 'speed', FEWEST: 'fewest' };
+export const MODE_LABELS = { speed: 'First to finish', fewest: 'Fewest mistakes' };
+
+/**
  * How many candidate digits a mask holds. A 512-entry table because the mask is
  * only ever 9 bits: exact by construction and faster than any bit trick.
  *
