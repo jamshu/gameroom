@@ -1,6 +1,9 @@
-// One POST handler shape for the kid room games (tictactoe/play, memory/flip):
-// both are turn-based single-writer moves that may end the round. Same steps as
-// the blackjack routes, written once.
+// One POST handler shape for the kid room games (tictactoe/play, memory/flip,
+// colorsort/step, pattern/step). The move is applied INSIDE writeState's
+// stillValid, i.e. to the freshest state at write time, not the copy read at
+// the start of the request: the race games have several writers at once, and
+// applying to a stale copy would drop another player's report. A write that
+// still loses the race (409 conflict) is retried against a fresh read.
 import { json } from '@sveltejs/kit';
 import { requireMember, parseState, writeState, appendEvent, finishRoom, jsonError, httpError } from '$lib/server/room.js';
 import { stateView, winnerUids, kidsScores } from '$lib/server/gamelogic.js';
@@ -11,13 +14,24 @@ export function kidsMove(type, label, apply) {
 		try {
 			const { uid, room, members } = await requireMember(cookies, params.id);
 			const body = await request.json().catch(() => ({}));
-			const state = parseState(room);
-			const game = state?.game;
-			if (!game || game.type !== type) throw httpError(409, `No ${label} game in progress`);
+			const state = parseState(room) || {};
+			const stillValid = (fresh) => {
+				const game = fresh?.game;
+				if (!game || game.type !== type) throw httpError(409, `No ${label} game in progress`);
+				apply(game, uid, body);
+				Object.assign(state, fresh);
+				return true;
+			};
+			for (let tries = 0; ; tries++) {
+				try {
+					await writeState(params.id, state, {}, { stillValid });
+					break;
+				} catch (e) {
+					if (e?.code !== 'conflict' || tries >= 2) throw e;
+				}
+			}
 
-			apply(game, uid, body);
-
-			await writeState(params.id, state);
+			const game = state.game;
 			await appendEvent(params.id, 'move', { kind: type, uid, v: state.v }, uid);
 			if (game.result) {
 				const winners = winnerUids(game);

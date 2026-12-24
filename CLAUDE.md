@@ -11,3 +11,5 @@ listed in `SOLO_GAMES` in `src/lib/games.js` (`kids: true` → home "Kids corner
 The four kid games (memory, colorsort, pattern, tictactoe) share one rules file,
 `src/lib/shared/kids.js` + `kids-check.js`, and global `.kid-*` styles in `app.css`.
 Cover art is CSS-only (`GameCover.svelte`, colours in `COVERS`).
+Room modes: memory/tictactoe take turns; colorsort/pattern are races from a shared
+seed (`KidRaceBoard.svelte`). All four post through `server/kids-route.js`.

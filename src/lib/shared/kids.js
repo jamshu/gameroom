@@ -1,6 +1,5 @@
 // Rules for the four solo kid games. All tiny, all pure, so they live in one
 // file with one check (kids-check.js) instead of four of each.
-// ponytail: split a game out into its own file if it ever grows a room/race mode.
 //
 // Isomorphic like the other shared modules: imports only rng.js.
 import { makeRng, rngInt, shuffle, pick } from './rng.js';
@@ -175,4 +174,70 @@ export function memoryView(game) {
 		...game,
 		deck: game.deck.map((c) => (game.open.includes(c.id) || game.matched[c.id] != null ? c : { id: c.id, sym: null }))
 	};
+}
+
+/* ------------------------------- race modes -------------------------------
+   Color Sort and Pattern Repeat race: everyone plays the same rounds from one
+   shared seed on their own screen and reports progress. Several players write
+   at once, so the route re-applies each report to the freshest state (see
+   server/kids-route.js). Progress is client-reported — ponytail: trusted, it's
+   a kids game; validate per round server-side if cheating ever matters. */
+
+export const SORT_ROUNDS = 10;
+export const PATTERN_MAX = 30;
+
+const racer = (game, uid) => {
+	if (game.result) throw httpError(409, 'The race is over');
+	if (!game.players.includes(uid)) throw httpError(403, 'Not a player in this game');
+};
+
+/** The shared sequence of colour-sort rounds for a seed. */
+export function sortRounds(seed, n = SORT_ROUNDS) {
+	const rng = makeRng(`sort-${seed}`);
+	const out = [];
+	for (let i = 0; i < n; i++) out.push(sortRound(rng, out[i - 1]?.color.id));
+	return out;
+}
+
+/** The shared tune for a seed, PATTERN_MAX pads long; level n plays the first n. */
+export function patternTune(seed) {
+	const rng = makeRng(`tune-${seed}`);
+	let seq = [];
+	while (seq.length < PATTERN_MAX) seq = extendPattern(seq, rng);
+	return seq;
+}
+
+export function initRaceRoom(type, players, seed = Math.random()) {
+	if (players.length < 2 || players.length > 6) throw httpError(400, 'Races need 2 to 6 players');
+	const progress = Object.fromEntries(players.map((u) => [u, 0]));
+	if (type === 'colorsort') return { type, players: [...players], seed: String(seed), progress, result: null };
+	return { type, players: [...players], seed: String(seed), progress, out: {}, result: null };
+}
+
+/** Colour sort: rounds cleared so far. First to SORT_ROUNDS wins outright. */
+export function colorsortStep(game, uid, n) {
+	racer(game, uid);
+	if (!Number.isInteger(n) || n < 0 || n > SORT_ROUNDS) throw httpError(400, 'Bad round');
+	game.progress[uid] = Math.max(game.progress[uid] || 0, n);
+	if (game.progress[uid] === SORT_ROUNDS) game.result = uid;
+}
+
+/**
+ * Pattern: `level` = longest tune repeated so far; `out` = this player missed
+ * (or hit the cap). Ends when everyone is out; highest level wins, ties share.
+ */
+export function patternReport(game, uid, level, out) {
+	racer(game, uid);
+	if (game.out[uid]) throw httpError(409, 'You are already out');
+	if (!Number.isInteger(level) || level < 0 || level > PATTERN_MAX) throw httpError(400, 'Bad level');
+	game.progress[uid] = Math.max(game.progress[uid] || 0, level);
+	if (out || level === PATTERN_MAX) game.out[uid] = true;
+	if (game.players.every((u) => game.out[u])) game.result = 'done';
+}
+
+export function raceWinners(game) {
+	if (game.type === 'colorsort') return game.result ? [game.result] : [];
+	if (game.result !== 'done') return [];
+	const top = Math.max(...game.players.map((u) => game.progress[u] || 0));
+	return game.players.filter((u) => (game.progress[u] || 0) === top);
 }

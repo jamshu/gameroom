@@ -22,7 +22,9 @@ export const GAMES = [
 	{ id: 'blackjack', label: 'Blackjack', emoji: '🎰', needs: '1 to 6 players' },
 	// Kid games with a room mode (they also have a solo page under /solo).
 	{ id: 'memory', label: 'Memory Match', emoji: '🧠', needs: '2 to 4 players' },
-	{ id: 'tictactoe', label: 'Tic-Tac-Toe', emoji: '⭕', needs: 'exactly 2 players' }
+	{ id: 'tictactoe', label: 'Tic-Tac-Toe', emoji: '⭕', needs: 'exactly 2 players' },
+	{ id: 'colorsort', label: 'Color Sort', emoji: '🎨', needs: '2 to 6 players' },
+	{ id: 'pattern', label: 'Pattern Repeat', emoji: '🎵', needs: '2 to 6 players' }
 ];
 
 export const GAME_TYPES = GAMES.map((g) => g.id);
@@ -46,8 +48,8 @@ export const COVERS = {
 
 /**
  * Solo games — local-only pages under /solo/<id>, no room. `kids` marks the
- * kid-friendly picks shown in the Kids corner. Solo-only games (the kid games)
- * are NOT in GAMES: rooms can't host them.
+ * kid-friendly picks shown in the Kids corner. A solo game is room-playable only
+ * if it is also in GAMES.
  */
 export const SOLO_GAMES = [
 	{ id: 'memory', label: 'Memory Match', emoji: '🧠', kids: true, blurb: 'Find the pairs' },
@@ -88,6 +90,7 @@ export function playerCapacity(gameType, maxPlayers) {
 	if (gameType === 'blackjack') return 6;
 	if (gameType === 'memory') return 4;
 	if (gameType === 'tictactoe') return 2;
+	if (gameType === 'colorsort' || gameType === 'pattern') return 6;
 	return maxPlayers || 10;
 }
 

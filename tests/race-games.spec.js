@@ -1,5 +1,6 @@
 import { test, expect } from '@playwright/test';
 import { initGame, stateView, applySudokuFill } from '../src/lib/shared/gamelogic.js';
+import { colorsortStep } from '../src/lib/shared/kids.js';
 
 /**
  * The multiplayer race games, driven through the room page.
@@ -157,4 +158,28 @@ test('a candy match race builds the board from the shared seed and ticks its sco
 	await expect.poll(() => ticks.length).toBeGreaterThan(0);
 	expect(ticks[0]).toHaveProperty('score');
 	expect(ticks[0].score).toBeGreaterThan(0);
+});
+
+test('a colour-sort race plays the shared rounds and reports each one', async ({ page }) => {
+	const game = initGame('colorsort', [100, 101], {});
+	game.progress[101] = 4; // rival already part-way
+	const box = await mockRoom(page, 'colorsort', game);
+	const sent = [];
+	await page.route('**/api/rooms/*/colorsort/step', async (x) => {
+		const { n } = x.request().postDataJSON();
+		sent.push(n);
+		colorsortStep(box.game, ME.uid, n);
+		box.v++;
+		await x.fulfill({ json: { ok: true, state: stateView({ v: box.v, wins: {}, voice: [], game: box.game }, ME.uid) } });
+	});
+
+	await page.goto('/room/1');
+	await expect(page.getByText('Bee · 4/10')).toBeVisible();
+	for (let i = 0; i < 10; i++) {
+		const label = await page.locator('svg.shape').getAttribute('aria-label');
+		await page.getByRole('button', { name: `${label.split(' ')[0]} bucket` }).click();
+		await expect.poll(() => sent.length).toBe(i + 1);
+	}
+	expect(sent).toEqual([1, 2, 3, 4, 5, 6, 7, 8, 9, 10]);
+	await expect(page.getByText('🎉 You win!')).toBeVisible();
 });

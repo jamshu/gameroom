@@ -24,7 +24,7 @@ import {
 	ROUND_MS as MATCH3_ROUND_MS, GRACE_MS as MATCH3_GRACE_MS, scoreCeiling
 } from './match3.js';
 import { initBlackjack, blackjackView, blackjackScores } from './blackjack.js';
-import { initTttRoom, initMemoryRoom, memoryView, memoryWinners } from './kids.js';
+import { initTttRoom, initMemoryRoom, memoryView, memoryWinners, initRaceRoom, raceWinners } from './kids.js';
 import {
 	genTubes as birdsortGen, applyMove as birdsortApply, isSolved as birdsortSolved,
 	progressOf as birdsortProgress, sortedCount as birdsortSorted, ROUND_MS as BIRDSORT_ROUND_MS
@@ -213,6 +213,7 @@ export function initGame(gameType, playerUids, room, settings = {}) {
 	// Kid games, turn-based; rules + the hidden-card view live in shared/kids.js.
 	if (gameType === 'tictactoe') return initTttRoom(playerUids);
 	if (gameType === 'memory') return initMemoryRoom(playerUids, crypto.randomUUID());
+	if (gameType === 'colorsort' || gameType === 'pattern') return initRaceRoom(gameType, playerUids, crypto.randomUUID());
 	throw httpError(400, 'Unknown game type');
 }
 
@@ -647,12 +648,14 @@ export function winnerUids(game) {
 	}
 	if (game.type === 'tictactoe') return game.result && game.result !== 'draw' ? [game.result] : [];
 	if (game.type === 'memory') return memoryWinners(game);
+	if (game.type === 'colorsort' || game.type === 'pattern') return raceWinners(game);
 	return []; // videocall and anything new that never finishes
 }
 
-/** Per-round scores for finishRoom: pairs found, or 1 for the noughts winner. */
+/** Per-round scores for finishRoom: pairs found, tune level, else 1 for the winner. */
 export function kidsScores(game) {
 	if (game.type === 'memory') return { ...game.scores };
+	if (game.type === 'pattern') return { ...game.progress };
 	return Object.fromEntries(game.players.map((u) => [u, game.result === u ? 1 : 0]));
 }
 

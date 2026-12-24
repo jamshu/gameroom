@@ -21,6 +21,7 @@
 	import BlackjackBoard from '$lib/components/BlackjackBoard.svelte';
 	import TttRoomBoard from '$lib/components/TttRoomBoard.svelte';
 	import MemoryRoomBoard from '$lib/components/MemoryRoomBoard.svelte';
+	import KidRaceBoard from '$lib/components/KidRaceBoard.svelte';
 	import VideoCallRoom from '$lib/components/VideoCallRoom.svelte';
 	import Leaderboard from '$lib/components/Leaderboard.svelte';
 	import Scoreboard from '$lib/components/Scoreboard.svelte';
@@ -731,6 +732,8 @@
 						<TttRoomBoard {store} game={$store.game} {members} {myUid} />
 					{:else if $store.game?.type === 'memory'}
 						<MemoryRoomBoard {store} game={$store.game} {members} {myUid} />
+					{:else if $store.game?.type === 'colorsort' || $store.game?.type === 'pattern'}
+						<KidRaceBoard {store} game={$store.game} {members} {myUid} />
 					{:else if $store.game}
 						<!-- a retired game type (e.g. old Hide & Fire rooms) -->
 						<p class="muted">This game is no longer available. Ask the host to switch game.</p>
