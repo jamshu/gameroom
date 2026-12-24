@@ -41,7 +41,8 @@ function writeAll(all) {
 // Blackjack records a higher-is-better metric (win streak) — the same direction as
 // match3, listed explicitly so a future copy-paste can't silently record a worse
 // "best" as an improvement.
-const LOWER_IS_BETTER = { sudoku: true, match3: false, blackjack: false };
+// Kid games: memory counts moves (lower), pattern its longest tune (higher).
+const LOWER_IS_BETTER = { sudoku: true, match3: false, blackjack: false, memory: true, pattern: false };
 
 const slotKey = (game, variant) => `${game}:${variant ?? 'default'}`;
 

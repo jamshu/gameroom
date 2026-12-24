@@ -4,13 +4,10 @@ SvelteKit + Cloudflare Workers/Durable Objects game rooms. Most games are 2D and
 turn-based/race; game logic lives in `src/lib/shared/*.js` (isomorphic, with a
 `*-check.js` runnable test each), rooms/networking in `src/lib/do/` + `stores/room.js`.
 
-## Hide & Fire (3D FPS game, Godot)
+## Solo & kid games
 
-The `hidefire` game is a real-time 3D FPS: **Godot 4.7 web export** embedded in a
-Svelte component, bundle hosted in **R2** (too big for Workers static assets), with a
-non-obvious Godot⇄JS pull-bridge and a build→export→R2-upload→version-bump→deploy loop.
-
-**Before doing any Godot / Hide & Fire work, read
-[`godot/hidefire/README.md`](godot/hidefire/README.md)** — it has the toolchain, the
-build/deploy loop, the bridge contract, solved gotchas, and the current
-teams-vs-hide/seek WIP inconsistency to resolve.
+Solo games are local-only pages under `src/routes/solo/<id>` (no room, work offline),
+listed in `SOLO_GAMES` in `src/lib/games.js` (`kids: true` → home "Kids corner").
+The four kid games (memory, colorsort, pattern, tictactoe) share one rules file,
+`src/lib/shared/kids.js` + `kids-check.js`, and global `.kid-*` styles in `app.css`.
+Cover art is CSS-only (`GameCover.svelte`, colours in `COVERS`).

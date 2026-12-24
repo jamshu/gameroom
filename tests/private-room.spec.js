@@ -61,8 +61,8 @@ test('the browse list marks private rooms and leaves public ones plain', async (
 	});
 	await page.goto('/');
 
-	const priv = page.locator('.room-row', { hasText: 'Friends only' });
-	const open = page.locator('.room-row', { hasText: 'Open table' });
+	const priv = page.locator('.row', { hasText: 'Friends only' });
+	const open = page.locator('.row', { hasText: 'Open table' });
 	await expect(priv.getByText('🔒 private')).toBeVisible();
 	await expect(open.getByText('🔒 private')).toHaveCount(0);
 });
@@ -88,7 +88,7 @@ test('creating a private room sends the visibility and the picked guests', async
 	await page.route('**/api/rooms/*/invites', (x) => x.fulfill({ json: { ok: true, allowed: [] } }));
 
 	await page.goto('/');
-	await page.getByRole('button', { name: '+ New room' }).click();
+	await page.getByRole('button', { name: 'New room' }).click();
 	await page.getByLabel('Room name').fill('Friends only');
 
 	// the picker only appears once the room is marked private
@@ -121,7 +121,7 @@ test('a public room still posts visibility public and no guests', async ({ page 
 	);
 
 	await page.goto('/');
-	await page.getByRole('button', { name: '+ New room' }).click();
+	await page.getByRole('button', { name: 'New room' }).click();
 	await page.getByLabel('Room name').fill('Open table');
 	await page.getByRole('button', { name: 'Create room' }).click();
 
@@ -140,7 +140,7 @@ test('the picker waits for two characters and ignores a stale response', async (
 	});
 
 	await page.goto('/');
-	await page.getByRole('button', { name: '+ New room' }).click();
+	await page.getByRole('button', { name: 'New room' }).click();
 	await page.getByText('🔒 Private room').click();
 	const search = page.getByLabel('Search people by name');
 
@@ -275,7 +275,7 @@ test('an invited player joins straight in, with no approval to wait for', async 
 	);
 
 	await page.goto('/');
-	await page.locator('.room-row', { hasText: 'Friends only' }).getByRole('button', { name: 'Join' }).click();
+	await page.locator('.row', { hasText: 'Friends only' }).getByRole('button', { name: 'Join' }).click();
 
 	expect(joined).toBe(true);
 	// straight into the lobby — never the "waiting for the host to accept" card

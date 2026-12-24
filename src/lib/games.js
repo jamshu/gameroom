@@ -1,4 +1,4 @@
-// The four games, in one place. Ids, labels and player requirements used to be
+// The room games, in one place. Ids, labels and player requirements used to be
 // re-spelled in every select, chip and validation list; a room can now switch
 // game type at runtime, so they all have to agree.
 //
@@ -19,17 +19,49 @@ export const GAMES = [
 	// shared deal. See src/lib/shared/birdsort.js.
 	{ id: 'birdsort', label: 'Bird Sort', emoji: '🐦', needs: '2 to 6 players' },
 	// Card game: turn-based, hidden dealer hole card, one shuffled deck dealt at start.
-	{ id: 'blackjack', label: 'Blackjack', emoji: '🎰', needs: '1 to 6 players' },
-	// Real-time 3D team combat: two teams, last team standing wins. Everyone shoots
-	// and dies; 3-minute safety cap. Rendered by Godot (WASM), positions relayed
-	// live over the DO's ephemeral `move` frame — see src/lib/shared/hidefire.js.
-	{ id: 'hidefire', label: 'Hide & Fire', emoji: '🔫', needs: '2 to 8 players' }
+	{ id: 'blackjack', label: 'Blackjack', emoji: '🎰', needs: '1 to 6 players' }
 ];
 
 export const GAME_TYPES = GAMES.map((g) => g.id);
 
-/** Falls back to the first game so an unknown id renders rather than crashing. */
-export const gameById = (id) => GAMES.find((g) => g.id === id) ?? GAMES[0];
+/** Cover-art gradient per game id (room and solo games share one map). */
+export const COVERS = {
+	thief_finder: ['#6d28d9', '#1e1b4b'],
+	chess: ['#475569', '#0f172a'],
+	carroms: ['#d97706', '#78350f'],
+	ludo: ['#ef4444', '#2563eb'],
+	videocall: ['#0ea5e9', '#1e3a8a'],
+	sudoku: ['#14b8a6', '#134e4a'],
+	match3: ['#ec4899', '#9d174d'],
+	birdsort: ['#38bdf8', '#0369a1'],
+	blackjack: ['#16a34a', '#14532d'],
+	memory: ['#f97316', '#c026d3'],
+	tictactoe: ['#22d3ee', '#6366f1'],
+	colorsort: ['#facc15', '#ef4444'],
+	pattern: ['#a3e635', '#0d9488']
+};
+
+/**
+ * Solo games — local-only pages under /solo/<id>, no room. `kids` marks the
+ * kid-friendly picks shown in the Kids corner. Solo-only games (the kid games)
+ * are NOT in GAMES: rooms can't host them.
+ */
+export const SOLO_GAMES = [
+	{ id: 'memory', label: 'Memory Match', emoji: '🧠', kids: true, blurb: 'Find the pairs' },
+	{ id: 'colorsort', label: 'Color Sort', emoji: '🎨', kids: true, blurb: 'Match the colours' },
+	{ id: 'pattern', label: 'Pattern Repeat', emoji: '🎵', kids: true, blurb: 'Copy the tune' },
+	{ id: 'tictactoe', label: 'Tic-Tac-Toe', emoji: '⭕', kids: true, blurb: 'Beat the bot' },
+	{ id: 'birdsort', label: 'Bird Sort', emoji: '🐦', kids: true, blurb: 'Sort the birds' },
+	{ id: 'match3', label: 'Candy Survival', emoji: '🍬', blurb: 'Match 3 sweets' },
+	{ id: 'sudoku', label: 'Sudoku', emoji: '🔢', blurb: 'Fill the grid' },
+	{ id: 'chess', label: 'Chess', emoji: '♟️', blurb: 'vs the engine' },
+	{ id: 'blackjack', label: 'Blackjack', emoji: '🎰', blurb: 'Hit or stand' }
+];
+
+/** Unknown ids (retired games such as the old Hide & Fire rooms) render as this
+ *  rather than crashing — or masquerading as a real game. */
+export const RETIRED_GAME = { id: 'retired', label: 'Retired game', emoji: '🕹️', needs: 'a different game' };
+export const gameById = (id) => GAMES.find((g) => g.id === id) ?? RETIRED_GAME;
 
 export const gameLabel = (id) => `${gameById(id).emoji} ${gameById(id).label}`;
 
@@ -41,8 +73,6 @@ export const gameLabel = (id) => `${gameById(id).emoji} ${gameById(id).label}`;
  */
 export function playerCapacity(gameType, maxPlayers) {
 	if (gameType === 'chess') return 2;
-	if (gameType === 'hidefire') return 8; // two teams of up to 4, last team standing
-
 	if (gameType === 'carroms') return 4;
 	if (gameType === 'ludo') return 4;
 	if (gameType === 'videocall') return 6;

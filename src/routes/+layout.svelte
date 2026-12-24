@@ -167,18 +167,28 @@
 		if ($user && isPublic($page.url.pathname)) goto('/');
 	});
 
+	// Bottom tab bar, phone-app style. Hidden inside a room or a solo game —
+	// those screens need every pixel for the board.
+	const TABS = [
+		{ href: '/', icon: '🏠', label: 'Home' },
+		{ href: '/people', icon: '👥', label: 'People' },
+		{ href: '/profile', icon: '👤', label: 'Profile' }
+	];
+	const inGame = $derived(/^\/(room|solo)\//.test($page.url.pathname));
+	const showTabs = $derived(!!$user && !inGame && !isPublic($page.url.pathname));
+
 	async function doLogout() {
 		await logout();
 		goto('/login');
 	}
 </script>
 
-<div class="app" class:app--fill={$page.url.pathname === '/'}>
-	{#if $user}
+<div class="app" class:app--fill={$page.url.pathname === '/'} class:app--tabs={showTabs}>
+	{#if $user && !$page.url.pathname.startsWith('/solo/')}
 		<header class="topbar">
 			<a class="brand" href="/">🎲 Gamerooms</a>
 			<div class="topbar-right">
-				<a href="/people" class="btn btn--ghost btn--sm" title="Find people">👥</a>
+				<a href="/people" class="btn btn--ghost btn--sm desk-only" title="Find people">👥</a>
 				{#if canPush && pushState !== 'on'}
 					<button class="btn btn--ghost btn--sm" title="Enable notifications" onclick={enablePush}>🔔</button>
 				{/if}
@@ -192,6 +202,18 @@
 	{/if}
 	{@render children()}
 </div>
+
+{#if showTabs}
+	<nav class="tabbar" aria-label="Main">
+		{#each TABS as t (t.href)}
+			{@const on = $page.url.pathname === t.href}
+			<a class="tab" class:tab--on={on} href={t.href} aria-current={on ? 'page' : undefined}>
+				<span class="tab-icon emo">{t.icon}</span>
+				<span class="tab-label">{t.label}</span>
+			</a>
+		{/each}
+	</nav>
+{/if}
 
 {#if incomingCall}
 	<div class="call-banner" role="alertdialog" aria-label="Incoming call">
@@ -260,11 +282,88 @@
 		   padding the other pages use isn't wanted */
 		padding-bottom: calc(20px + env(safe-area-inset-bottom, 0px));
 	}
+	/* Sticky, frosted app bar. Negative margins let the blur run edge to edge
+	   while the content keeps the page gutter. */
 	.topbar {
+		position: sticky;
+		top: 0;
+		z-index: 30;
 		display: flex;
 		align-items: center;
 		justify-content: space-between;
-		padding: 14px 0 18px;
+		margin: calc(-20px - env(safe-area-inset-top, 0px)) -16px 12px;
+		padding: calc(10px + env(safe-area-inset-top, 0px)) 16px 10px;
+		background: color-mix(in srgb, var(--bg) 78%, transparent);
+		backdrop-filter: saturate(1.4) blur(14px);
+		-webkit-backdrop-filter: saturate(1.4) blur(14px);
+		border-bottom: 1px solid color-mix(in srgb, var(--border) 60%, transparent);
+	}
+
+	/* Bottom tab bar — fixed, frosted, safe-area aware. Only on phones/tablets;
+	   desktop keeps the top bar alone. */
+	:global(:root) {
+		--tabbar-h: 0px;
+	}
+	.tabbar {
+		display: none;
+	}
+	@media (max-width: 760px) {
+		:global(:root:has(.tabbar)) {
+			--tabbar-h: 66px;
+		}
+		.app--tabs {
+			padding-bottom: calc(var(--tabbar-h) + 24px + env(safe-area-inset-bottom, 0px));
+		}
+		.tabbar {
+			position: fixed;
+			left: 0;
+			right: 0;
+			bottom: 0;
+			z-index: 50;
+			display: flex;
+			justify-content: space-around;
+			height: calc(var(--tabbar-h) + env(safe-area-inset-bottom, 0px));
+			padding: 6px 12px env(safe-area-inset-bottom, 0px);
+			background: color-mix(in srgb, var(--bg-soft) 82%, transparent);
+			backdrop-filter: saturate(1.4) blur(16px);
+			-webkit-backdrop-filter: saturate(1.4) blur(16px);
+			border-top: 1px solid color-mix(in srgb, var(--border) 70%, transparent);
+		}
+		.desk-only {
+			display: none;
+		}
+	}
+	.tab {
+		flex: 1;
+		max-width: 120px;
+		display: flex;
+		flex-direction: column;
+		align-items: center;
+		justify-content: center;
+		gap: 2px;
+		border-radius: 16px;
+		text-decoration: none;
+		color: var(--text-faint);
+		font-family: var(--font-display);
+		font-size: 0.72rem;
+		font-weight: 600;
+		-webkit-tap-highlight-color: transparent;
+		transition: transform 0.12s ease, color 0.15s ease;
+	}
+	.tab:active {
+		transform: scale(0.9);
+	}
+	.tab-icon {
+		font-size: 1.45rem;
+		filter: grayscale(1) opacity(0.6);
+		transition: filter 0.15s ease, transform 0.2s cubic-bezier(0.34, 1.56, 0.64, 1);
+	}
+	.tab--on {
+		color: var(--accent);
+	}
+	.tab--on .tab-icon {
+		filter: none;
+		transform: translateY(-2px) scale(1.1);
 	}
 	.brand {
 		display: inline-flex;

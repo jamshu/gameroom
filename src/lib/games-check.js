@@ -7,7 +7,7 @@
 // would reject it forever. Both the server (reseatRoles) and the lobby preview
 // go through seatedPlayerIds, so they can't disagree about who keeps a seat.
 import assert from 'node:assert';
-import { GAMES, GAME_TYPES, gameById, gameLabel, playerCapacity, seatedPlayerIds, contendedProgress, isContendedPhase, outranksAtSameVersion } from './games.js';
+import { GAMES, GAME_TYPES, RETIRED_GAME, gameById, gameLabel, playerCapacity, seatedPlayerIds, contendedProgress, isContendedPhase, outranksAtSameVersion } from './games.js';
 
 const rows = (n, from = 1) =>
 	Array.from({ length: n }, (_, i) => ({ id: from + i, accepted: true }));
@@ -26,8 +26,6 @@ const seatIds = (...args) => [...seatedPlayerIds(...args)].sort((a, b) => a - b)
 	assert.equal(playerCapacity('sudoku', 12), 6);
 	assert.equal(playerCapacity('match3', 12), 6);
 	assert.equal(playerCapacity('birdsort', 12), 6);
-	// Hide & Fire now seats two teams of up to four — last team standing.
-	assert.equal(playerCapacity('hidefire', 12), 8);
 }
 
 // (b) the over-capacity case: 5 thief players -> chess seats the 2 lowest ids.
@@ -70,7 +68,7 @@ const seatIds = (...args) => [...seatedPlayerIds(...args)].sort((a, b) => a - b)
 		assert.equal(gameById(id).id, id);
 		assert.ok(gameLabel(id).includes(gameById(id).label));
 	}
-	assert.equal(gameById('poker'), GAMES[0], 'unknown id falls back');
+	assert.equal(gameById('hidefire'), RETIRED_GAME, 'unknown id falls back to the retired placeholder');
 }
 
 /* ------------------- (g) equal-version ordering, contended phase -------------

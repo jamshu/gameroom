@@ -279,3 +279,11 @@ export function playHome() {
 	tone(ac, { at: 0.0, freq: 1046.5, dur: 0.16 });
 	tone(ac, { at: 0.12, freq: 1568.0, dur: 0.28, gain: 0.9 });
 }
+
+/** One soft note at `freq` Hz — the Pattern Repeat pads each sing their own. */
+export function playNote(freq, dur = 0.35) {
+	if (isMuted()) return;
+	const ac = audio();
+	if (!ac) return;
+	tone(ac, { freq, dur, type: 'sine', gain: 0.8 });
+}
