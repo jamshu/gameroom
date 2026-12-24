@@ -19,7 +19,10 @@ export const GAMES = [
 	// shared deal. See src/lib/shared/birdsort.js.
 	{ id: 'birdsort', label: 'Bird Sort', emoji: '🐦', needs: '2 to 6 players' },
 	// Card game: turn-based, hidden dealer hole card, one shuffled deck dealt at start.
-	{ id: 'blackjack', label: 'Blackjack', emoji: '🎰', needs: '1 to 6 players' }
+	{ id: 'blackjack', label: 'Blackjack', emoji: '🎰', needs: '1 to 6 players' },
+	// Kid games with a room mode (they also have a solo page under /solo).
+	{ id: 'memory', label: 'Memory Match', emoji: '🧠', needs: '2 to 4 players' },
+	{ id: 'tictactoe', label: 'Tic-Tac-Toe', emoji: '⭕', needs: 'exactly 2 players' }
 ];
 
 export const GAME_TYPES = GAMES.map((g) => g.id);
@@ -83,6 +86,8 @@ export function playerCapacity(gameType, maxPlayers) {
 	if (gameType === 'birdsort') return 6;
 	// Blackjack seats everyone at the table; a hand per player, dealt from one deck.
 	if (gameType === 'blackjack') return 6;
+	if (gameType === 'memory') return 4;
+	if (gameType === 'tictactoe') return 2;
 	return maxPlayers || 10;
 }
 

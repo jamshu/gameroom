@@ -24,6 +24,7 @@ import {
 	ROUND_MS as MATCH3_ROUND_MS, GRACE_MS as MATCH3_GRACE_MS, scoreCeiling
 } from './match3.js';
 import { initBlackjack, blackjackView, blackjackScores } from './blackjack.js';
+import { initTttRoom, initMemoryRoom, memoryView, memoryWinners } from './kids.js';
 import {
 	genTubes as birdsortGen, applyMove as birdsortApply, isSolved as birdsortSolved,
 	progressOf as birdsortProgress, sortedCount as birdsortSorted, ROUND_MS as BIRDSORT_ROUND_MS
@@ -209,6 +210,9 @@ export function initGame(gameType, playerUids, room, settings = {}) {
 	// for free by re-running initGame — the same trick the sudoku seed uses. Rules +
 	// the hidden dealer-hole view live in shared/blackjack.js.
 	if (gameType === 'blackjack') return initBlackjack(playerUids);
+	// Kid games, turn-based; rules + the hidden-card view live in shared/kids.js.
+	if (gameType === 'tictactoe') return initTttRoom(playerUids);
+	if (gameType === 'memory') return initMemoryRoom(playerUids, crypto.randomUUID());
 	throw httpError(400, 'Unknown game type');
 }
 
@@ -641,7 +645,15 @@ export function winnerUids(game) {
 		// Everyone who beat the dealer scores — a table can have several winners.
 		return game.players.filter((u) => game.outcomes?.[u] === 'win').map(Number);
 	}
+	if (game.type === 'tictactoe') return game.result && game.result !== 'draw' ? [game.result] : [];
+	if (game.type === 'memory') return memoryWinners(game);
 	return []; // videocall and anything new that never finishes
+}
+
+/** Per-round scores for finishRoom: pairs found, or 1 for the noughts winner. */
+export function kidsScores(game) {
+	if (game.type === 'memory') return { ...game.scores };
+	return Object.fromEntries(game.players.map((u) => [u, game.result === u ? 1 : 0]));
 }
 
 /* ------------------------- race arbiters (shared) -------------------------
@@ -986,6 +998,8 @@ export function gameView(game, uid) {
 	if (game.type === 'match3') return match3View(game);
 	// Blackjack hides the dealer's hole card until the round is done.
 	if (game.type === 'blackjack') return blackjackView(game, uid);
+	// Memory hides every face-down symbol — they are the whole game.
+	if (game.type === 'memory') return memoryView(game);
 	return game;
 }
 

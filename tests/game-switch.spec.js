@@ -56,7 +56,7 @@ test('host switches an underfilled thief lobby to chess', async ({ page }) => {
 
 	await page.goto('/room/1');
 	await expect(page.getByRole('heading', { name: 'Lobby' })).toBeVisible();
-	await expect(page.locator('.chip--accent')).toHaveText('🕵️ Thief Finder');
+	await expect(page.locator('.room-sub')).toContainText('Thief Finder');
 	await expect(page.getByText('Needs at least 3 players.')).toBeVisible();
 
 	// no Switch button until the pick actually differs from the room
@@ -66,7 +66,7 @@ test('host switches an underfilled thief lobby to chess', async ({ page }) => {
 
 	expect(sent).toEqual({ gameType: 'chess', drawsTotal: 5 });
 	// the POST response alone updates the view — no poll round trip needed
-	await expect(page.locator('.chip--accent')).toHaveText('♟️ Chess');
+	await expect(page.locator('.room-sub')).toContainText('Chess');
 	await expect(page.getByText('Needs exactly 2 players.')).toBeVisible();
 });
 
@@ -131,16 +131,16 @@ test('a poll held open across the switch does not revert it', async ({ page }) =
 	await mockSwitch(page, { room: CHESS, members: RESEATED });
 
 	await page.goto('/room/1');
-	await expect(page.locator('.chip--accent')).toHaveText('🕵️ Thief Finder');
+	await expect(page.locator('.room-sub')).toContainText('Thief Finder');
 	await expect.poll(() => polls, { timeout: 8000 }).toBeGreaterThanOrEqual(2);
 
 	await page.getByLabel('Game', { exact: true }).selectOption('chess');
 	await page.getByRole('button', { name: 'Switch' }).click();
-	await expect(page.locator('.chip--accent')).toHaveText('♟️ Chess');
+	await expect(page.locator('.room-sub')).toContainText('Chess');
 
 	release?.(); // the stale poll lands — it must not undo the switch
 	await page.waitForTimeout(1200);
-	await expect(page.locator('.chip--accent')).toHaveText('♟️ Chess');
+	await expect(page.locator('.room-sub')).toContainText('Chess');
 	await expect(page.locator('.chip--green')).toHaveCount(2);
 });
 
@@ -164,14 +164,14 @@ test('play again as another game, from the final leaderboard', async ({ page }) 
 	expect(sent).toEqual({ gameType: 'ludo' });
 	// one call: back to the lobby, now a Ludo room
 	await expect(page.getByRole('heading', { name: 'Lobby' })).toBeVisible();
-	await expect(page.locator('.chip--accent')).toHaveText('🎲 Ludo');
+	await expect(page.locator('.room-sub')).toContainText('Ludo');
 });
 
 test('non-host sees the game but no switcher', async ({ page }) => {
 	await mockBackend(page, { r: room({ hostUid: 999, hostName: 'Someone' }) });
 	await page.goto('/room/1');
 	await expect(page.getByRole('heading', { name: 'Lobby' })).toBeVisible();
-	await expect(page.locator('.chip--accent')).toHaveText('🕵️ Thief Finder');
+	await expect(page.locator('.room-sub')).toContainText('Thief Finder');
 	await expect(page.getByLabel('Game', { exact: true })).toHaveCount(0);
 	await expect(page.getByRole('button', { name: 'Switch' })).toHaveCount(0);
 });

@@ -54,6 +54,7 @@
 		<span class="kid-pill">🤖 Bot {score.lose}</span>
 	</div>
 
+	<a class="btn btn--ghost btn--sm friends" href="/?new=tictactoe">👫 Play with friends</a>
 	<p class="turn">
 		{#if result?.who === ME}🎉 You win!
 		{:else if result?.who === BOT}🤖 Bot wins — try again!

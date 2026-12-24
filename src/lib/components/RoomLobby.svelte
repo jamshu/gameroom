@@ -4,6 +4,7 @@
 	import UserPicker from './UserPicker.svelte';
 	import { api } from '$lib/api.js';
 	import { GAMES, gameById, seatedPlayerIds, playerCapacity } from '$lib/games.js';
+	import GameCover from './GameCover.svelte';
 	import { MODES as SUDOKU_MODES, MODE_LABELS as SUDOKU_MODE_LABELS } from '$lib/shared/sudoku.js';
 	import { user } from '$lib/stores/auth.js';
 	import { following, follow } from '$lib/stores/follow.js';
@@ -231,8 +232,16 @@
 	}
 </script>
 
-<div class="card" style="padding:20px;">
-	<h2 class="section-title" style="margin-top:0;">Lobby</h2>
+<div class="card lobby" style="padding:20px;">
+	<!-- Native-app hero: the game up next, big. -->
+	<div class="hero">
+		<span class="hero-cover"><GameCover id={room.gameType} emoji={gameById(room.gameType).emoji} /></span>
+		<div class="hero-meta">
+			<h2 class="hero-kicker">Lobby</h2>
+			<p class="hero-game">{gameById(room.gameType).label}</p>
+			<p class="hero-needs">Needs {needed} · {players.length}/{capacity} seated</p>
+		</div>
+	</div>
 
 	{#if isHost && pending.length}
 		<h3 class="label">Join requests</h3>
@@ -462,7 +471,7 @@
 			</div>
 		{/if}
 
-		<button class="btn btn--primary" style="margin-top:18px;" onclick={start} disabled={starting}>
+		<button class="btn btn--primary start-btn" onclick={start} disabled={starting}>
 			<!-- thief finder has a second, in-game "Start game" button, so this one
 			     opens the table rather than claiming to start the game twice -->
 			{starting
@@ -490,7 +499,50 @@
 		display: flex;
 		align-items: center;
 		gap: 10px;
-		padding: 6px 0;
+		padding: 10px 2px;
+		min-height: 52px;
+	}
+	.member-row + .member-row {
+		border-top: 1px solid color-mix(in srgb, var(--border) 70%, transparent);
+	}
+	.hero {
+		display: flex;
+		align-items: center;
+		gap: 16px;
+		margin-bottom: 8px;
+	}
+	.hero-cover {
+		width: 92px;
+		flex-shrink: 0;
+	}
+	.hero-meta {
+		min-width: 0;
+	}
+	.hero-kicker {
+		font-size: 0.78rem;
+		font-family: var(--font-body);
+		font-weight: 700;
+		text-transform: uppercase;
+		letter-spacing: 0.08em;
+		color: var(--text-faint);
+	}
+	.hero-game {
+		margin: 2px 0;
+		font-family: var(--font-display);
+		font-size: 1.6rem;
+		font-weight: 700;
+		line-height: 1.1;
+	}
+	.hero-needs {
+		margin: 0;
+		font-size: 0.85rem;
+		color: var(--text-dim);
+	}
+	.start-btn {
+		width: 100%;
+		margin-top: 18px;
+		padding: 15px;
+		font-size: 1.1rem;
 	}
 	.member-name {
 		font-weight: 500;

@@ -169,7 +169,15 @@
 		// one call; everything typed after this filters against it in memory
 		const rooms = await loadRooms();
 		if (rooms) cached = rooms;
-		const left = new URLSearchParams(location.search).get('left');
+		const params = new URLSearchParams(location.search);
+		// /?new=<game> — the solo kid pages' "Play with friends" opens the sheet preset
+		const preset = params.get('new');
+		if (preset && GAMES.some((g) => g.id === preset)) {
+			gameType = preset;
+			showCreate = true;
+			history.replaceState(null, '', location.pathname);
+		}
+		const left = params.get('left');
 		if (left) {
 			notice = left;
 			history.replaceState(null, '', location.pathname); // don't survive a refresh

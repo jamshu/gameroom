@@ -4,6 +4,7 @@
 //
 // Isomorphic like the other shared modules: imports only rng.js.
 import { makeRng, rngInt, shuffle, pick } from './rng.js';
+import { httpError } from './errors.js';
 
 /* ------------------------------ Memory Match ------------------------------ */
 
@@ -92,4 +93,86 @@ export const extendPattern = (seq, rng = Math.random) => [...seq, rngInt(rng, PA
 export function patternStep(seq, i, pad) {
 	if (seq[i] !== pad) return 'wrong';
 	return i === seq.length - 1 ? 'done' : 'next';
+}
+
+/* ------------------------------- room modes -------------------------------
+   Multiplayer Tic-Tac-Toe (2 players) and Memory Match (2–4, take turns).
+   Both TURN-BASED, SINGLE WRITER — only the player on turn may write — so the
+   /api routes persist with a plain writeState, like chess and blackjack. Each
+   mutator throws httpError on an illegal move and mutates `game` in place. */
+
+const onTurn = (game, uid) => {
+	if (game.result) throw httpError(409, 'Game is over');
+	if (game.players[game.turnIdx] !== uid) throw httpError(409, 'Not your turn');
+};
+
+export function initTttRoom(players) {
+	if (players.length !== 2) throw httpError(400, 'Tic-Tac-Toe needs exactly 2 players');
+	// players[0] is X and moves first
+	return { type: 'tictactoe', players: [...players], board: Array(9).fill(null), turnIdx: 0, result: null, line: null };
+}
+
+/** Place the mover's mark. result: winner uid | 'draw' | null. */
+export function tttPlay(game, uid, cell) {
+	onTurn(game, uid);
+	if (!Number.isInteger(cell) || cell < 0 || cell > 8 || game.board[cell]) throw httpError(400, 'Bad square');
+	game.board[cell] = game.turnIdx === 0 ? 'X' : 'O';
+	const r = tttResult(game.board);
+	if (r?.who === 'draw') game.result = 'draw';
+	else if (r) {
+		game.result = uid;
+		game.line = r.line;
+	} else game.turnIdx = 1 - game.turnIdx;
+}
+
+export function initMemoryRoom(players, seed = Math.random()) {
+	if (players.length < 2 || players.length > 4) throw httpError(400, 'Memory Match needs 2 to 4 players');
+	return {
+		type: 'memory',
+		players: [...players],
+		deck: dealMemory(`room-${seed}`, 8),
+		turnIdx: 0,
+		open: [], // ids face-up this turn; a missed pair stays up until the next flip
+		matched: {}, // card id -> uid who found it
+		scores: Object.fromEntries(players.map((u) => [u, 0])),
+		result: null // 'done' once every pair is found
+	};
+}
+
+/**
+ * Flip one card. A match keeps the turn (and scores); a miss passes it, leaving
+ * both cards visible so everyone sees them — the next flip turns them back.
+ */
+export function memoryFlip(game, uid, id) {
+	onTurn(game, uid);
+	if (game.open.length === 2) game.open = []; // clear the previous miss
+	const card = game.deck[id];
+	if (!card || game.matched[id] != null || game.open.includes(id)) throw httpError(400, 'Pick another card');
+	game.open.push(id);
+	if (game.open.length < 2) return;
+	const [a, b] = game.open.map((i) => game.deck[i]);
+	if (a.sym === b.sym) {
+		game.matched[a.id] = uid;
+		game.matched[b.id] = uid;
+		game.scores[uid]++;
+		game.open = [];
+		if (Object.keys(game.matched).length === game.deck.length) game.result = 'done';
+	} else {
+		game.turnIdx = (game.turnIdx + 1) % game.players.length;
+	}
+}
+
+/** Top scorers once done (ties all win). */
+export function memoryWinners(game) {
+	if (game.result !== 'done') return [];
+	const top = Math.max(...Object.values(game.scores));
+	return game.players.filter((u) => game.scores[u] === top);
+}
+
+/** Face-down symbols are the secret: mask every card not open or matched. */
+export function memoryView(game) {
+	return {
+		...game,
+		deck: game.deck.map((c) => (game.open.includes(c.id) || game.matched[c.id] != null ? c : { id: c.id, sym: null }))
+	};
 }

@@ -449,3 +449,33 @@ textarea.input {
 		animation: none;
 	}
 }
+
+/* ── Native screen headers ───────────────────────────────────────────────
+   Every game screen (solo pages, kid games, room header) gets the same app
+   chrome: round icon-style buttons on a soft surface, chunky centred title. */
+.solo-head > .btn--ghost,
+.kid-head > .btn--ghost,
+.head-actions > .btn--ghost,
+.head-actions summary.btn--ghost {
+	min-width: 44px;
+	min-height: 44px;
+	padding: 0 14px;
+	border-radius: 999px;
+	border-color: transparent;
+	background: var(--surface);
+	box-shadow: var(--shadow-sm);
+}
+.solo-head > .btn--ghost:active,
+.kid-head > .btn--ghost:active,
+.head-actions > .btn--ghost:active {
+	transform: scale(0.92);
+}
+.solo-head h1.title,
+.kid-head h1.kid-title {
+	font-size: 1.4rem;
+	font-weight: 700;
+	letter-spacing: -0.01em;
+}
+.solo-head {
+	margin-bottom: 4px;
+}

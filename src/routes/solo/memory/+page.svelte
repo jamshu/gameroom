@@ -79,6 +79,8 @@
 		<span class="kid-pill">👆 {moves}</span>
 	</div>
 	{#if best}<p class="muted" style="margin:0">Best: {best.value} moves</p>{/if}
+	<a class="btn btn--ghost btn--sm friends" href="/?new=memory">👫 Play with friends</a>
+
 
 	{#if done}
 		<div class="card kid-done">

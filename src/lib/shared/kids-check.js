@@ -2,7 +2,8 @@
 import assert from 'node:assert';
 import { makeRng } from './rng.js';
 import {
-	dealMemory, tttResult, tttBotMove, sortRound, extendPattern, patternStep, PADS
+	dealMemory, tttResult, tttBotMove, sortRound, extendPattern, patternStep, PADS,
+	initTttRoom, tttPlay, initMemoryRoom, memoryFlip, memoryWinners, memoryView
 } from './kids.js';
 
 // memory: pairs, deterministic
@@ -61,6 +62,46 @@ import {
 	assert.equal(patternStep([1, 2, 3], 0, 1), 'next');
 	assert.equal(patternStep([1, 2, 3], 2, 3), 'done');
 	assert.equal(patternStep([1, 2, 3], 1, 0), 'wrong');
+}
+
+// room tic-tac-toe: turn gate, win, no moves after
+{
+	assert.throws(() => initTttRoom([1]), /exactly 2/);
+	const g = initTttRoom([1, 2]);
+	assert.throws(() => tttPlay(g, 2, 0), /Not your turn/);
+	tttPlay(g, 1, 0); tttPlay(g, 2, 3); tttPlay(g, 1, 1); tttPlay(g, 2, 4);
+	assert.throws(() => tttPlay(g, 1, 3), /Bad square/);
+	tttPlay(g, 1, 2);
+	assert.equal(g.result, 1);
+	assert.deepEqual(g.line, [0, 1, 2]);
+	assert.throws(() => tttPlay(g, 2, 8), /over/);
+}
+
+// room memory: miss passes turn, match keeps it, masks hidden cards, ends
+{
+	assert.throws(() => initMemoryRoom([1]), /2 to 4/);
+	const g = initMemoryRoom([1, 2], 'x');
+	const v0 = memoryView(g);
+	assert.ok(v0.deck.every((c) => c.sym === null), 'all hidden at start');
+	assert.ok(g.deck.every((c) => c.sym), 'server copy keeps symbols');
+	const pairOf = (id) => g.deck.find((c) => c.id !== id && c.sym === g.deck[id].sym).id;
+	const missOf = (id) => g.deck.find((c) => c.sym !== g.deck[id].sym && g.matched[c.id] == null).id;
+	// miss
+	memoryFlip(g, 1, 0);
+	memoryFlip(g, 1, missOf(0));
+	assert.equal(g.turnIdx, 1, 'miss passes the turn');
+	assert.equal(memoryView(g).deck.filter((c) => c.sym).length, 2, 'missed pair visible');
+	assert.throws(() => memoryFlip(g, 1, 5), /Not your turn/);
+	// player 2 clears all pairs
+	for (const c of g.deck) {
+		if (g.matched[c.id] != null) continue;
+		memoryFlip(g, 2, c.id);
+		memoryFlip(g, 2, pairOf(c.id));
+		assert.equal(g.turnIdx, 1, 'match keeps the turn');
+	}
+	assert.equal(g.result, 'done');
+	assert.equal(g.scores[2], 8);
+	assert.deepEqual(memoryWinners(g), [2]);
 }
 
 console.log('kids-check: all assertions passed');

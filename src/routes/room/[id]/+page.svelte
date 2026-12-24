@@ -5,7 +5,8 @@
 	import { user } from '$lib/stores/auth.js';
 	import { api } from '$lib/api.js';
 	import { createRoomStore } from '$lib/stores/room.js';
-	import { gameLabel } from '$lib/games.js';
+	import { gameById } from '$lib/games.js';
+	import GameCover from '$lib/components/GameCover.svelte';
 	import { createVoiceMesh } from '$lib/webrtc.js';
 	import RoomLobby from '$lib/components/RoomLobby.svelte';
 	import ChatPanel from '$lib/components/ChatPanel.svelte';
@@ -18,6 +19,8 @@
 	import Match3Race from '$lib/components/Match3Race.svelte';
 	import BirdsortRace from '$lib/components/BirdsortRace.svelte';
 	import BlackjackBoard from '$lib/components/BlackjackBoard.svelte';
+	import TttRoomBoard from '$lib/components/TttRoomBoard.svelte';
+	import MemoryRoomBoard from '$lib/components/MemoryRoomBoard.svelte';
 	import VideoCallRoom from '$lib/components/VideoCallRoom.svelte';
 	import Leaderboard from '$lib/components/Leaderboard.svelte';
 	import Scoreboard from '$lib/components/Scoreboard.svelte';
@@ -604,7 +607,8 @@
 {:else}
 	<div class="room fade-in">
 		<header class="room-head">
-			<div>
+			<span class="room-cover"><GameCover id={room.gameType} emoji={gameById(room.gameType).emoji} size="sm" /></span>
+			<div class="room-id">
 				{#if renaming}
 					<form class="rename-row" onsubmit={(e) => { e.preventDefault(); saveName(); }}>
 						<!-- svelte-ignore a11y_autofocus -->
@@ -631,9 +635,10 @@
 						{/if}
 					</h1>
 				{/if}
-				<span class="chip chip--accent">{gameLabel(room.gameType)}</span>
-				{#if room.visibility === 'private'}<span class="chip" title="Invite only">🔒 private</span>{/if}
-				<span class="chip">{room.status}</span>
+				<p class="room-sub">
+					{gameById(room.gameType).label} · {room.status}
+					{#if room.visibility === 'private'}<span title="Invite only"> · 🔒 private</span>{/if}
+				</p>
 			</div>
 			<div class="head-actions">
 				{#if isHost && room.status === 'playing'}
@@ -722,6 +727,10 @@
 						<BirdsortRace {store} game={$store.game} {members} {myUid} />
 					{:else if $store.game?.type === 'blackjack'}
 						<BlackjackBoard {store} game={$store.game} {members} {myUid} />
+					{:else if $store.game?.type === 'tictactoe'}
+						<TttRoomBoard {store} game={$store.game} {members} {myUid} />
+					{:else if $store.game?.type === 'memory'}
+						<MemoryRoomBoard {store} game={$store.game} {members} {myUid} />
 					{:else if $store.game}
 						<!-- a retired game type (e.g. old Hide & Fire rooms) -->
 						<p class="muted">This game is no longer available. Ask the host to switch game.</p>
@@ -768,15 +777,33 @@
 <style>
 	.room-head {
 		display: flex;
+		flex-wrap: wrap;
 		align-items: center;
-		justify-content: space-between;
+		gap: 10px 12px;
 		margin-bottom: 16px;
+	}
+	.room-cover {
+		width: 52px;
+		flex-shrink: 0;
+	}
+	.room-id {
+		flex: 1 1 150px;
+		min-width: 0;
+	}
+	.room-sub {
+		margin: 2px 0 0;
+		font-size: 0.85rem;
+		color: var(--text-dim);
+		white-space: nowrap;
+		overflow: hidden;
+		text-overflow: ellipsis;
 	}
 	.head-actions {
 		display: flex;
 		align-items: center;
 		gap: 8px;
 		flex-shrink: 0;
+		margin-left: auto;
 	}
 	/* Duplicated from RoomLobby, not imported: Svelte scopes styles per component,
 	   so there is no way to share these without lifting the whole menu into one. */
@@ -841,9 +868,13 @@
 		width: min(320px, 60vw);
 	}
 	.room-title {
-		display: inline;
-		font-size: 1.4rem;
-		margin-right: 10px;
+		display: block;
+		font-size: 1.35rem;
+		font-weight: 700;
+		line-height: 1.15;
+		overflow: hidden;
+		text-overflow: ellipsis;
+		white-space: nowrap;
 	}
 	.room-grid {
 		display: grid;
