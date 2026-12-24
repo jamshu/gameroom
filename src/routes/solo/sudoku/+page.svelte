@@ -78,9 +78,9 @@
 
 <div class="fade-in solo">
 	<header class="solo-head">
-		<a class="btn btn--ghost btn--sm" href="/" aria-label="Back">←</a>
+		<a class="btn btn--ghost btn--sm back" href="/" aria-label="Back">←</a>
 		<h1 class="title">🔢 Sudoku</h1>
-		<span class="clock">{formatDuration(elapsed)}</span>
+		<span class="clock" title="Time">⏱ {formatDuration(elapsed)}</span>
 		<details class="game-menu">
 			<summary class="btn btn--ghost btn--sm" title="Difficulty & new puzzle">⚙️ {difficulty}</summary>
 			<div class="menu-pop card">
@@ -109,7 +109,8 @@
 	</header>
 
 	{#if done}
-		<div class="card done-card">
+		<div class="card done-card" role="status">
+			<div class="done-badge" aria-hidden="true">🏆</div>
 			<h2>Solved in {formatDuration(finishedMs)}</h2>
 			<p class="muted">
 				{mistakes === 0 ? 'Flawless — no mistakes.' : `${mistakes} mistake${mistakes === 1 ? '' : 's'}.`}
@@ -135,10 +136,10 @@
 	.solo {
 		/* full canvas: bounded only by width and by keeping the keypad in view
 		   (svh), with the controls folded into the header menu so they cost no
-		   vertical room. The subtrahend is the header plus the keypad: the pad is
-		   two rows of tall keys (~130px), so it is most of this number — shrink the
-		   keys and this has to come down with them. */
-		--board-cap: min(94vw, calc(100svh - 280px), 860px);
+		   vertical room. The subtrahend is the header, top bar and keypad: the pad
+		   is two rows of tall keys (~140px), so it is most of this number — grow
+		   the keys and this has to come up with them (sudoku-layout.spec.js). */
+		--board-cap: min(calc(100vw - 16px), calc(100svh - 304px), 760px);
 		display: flex;
 		flex-direction: column;
 		gap: 12px;
@@ -148,22 +149,38 @@
 	.solo-head {
 		display: flex;
 		align-items: center;
-		gap: 12px;
+		gap: 10px;
 		width: 100%;
 		max-width: var(--board-cap, 520px);
+		min-height: 48px;
+	}
+	.back {
+		width: 44px;
+		height: 44px;
+		padding: 0;
+		border-radius: 50%;
+		display: grid;
+		place-items: center;
+		font-size: 1.15rem;
+		flex: none;
 	}
 	.title {
 		margin: 0;
-		font-size: 1.25rem;
+		font-family: var(--font-display);
+		font-size: 1.35rem;
 		flex: 1;
-		text-align: center;
+		white-space: nowrap;
 	}
 	.clock {
 		font-variant-numeric: tabular-nums;
 		font-weight: 700;
-		color: var(--text-dim);
-		min-width: 3.5em;
-		text-align: right;
+		color: var(--text);
+		padding: 8px 12px;
+		border-radius: 999px;
+		background: var(--surface);
+		box-shadow: var(--shadow-sm);
+		white-space: nowrap;
+		font-size: 0.9rem;
 	}
 	/* difficulty + new-puzzle folded into a kebab so the board gets the room */
 	.game-menu {
@@ -173,6 +190,8 @@
 		list-style: none;
 		cursor: pointer;
 		text-transform: capitalize;
+		min-height: 40px;
+		white-space: nowrap;
 	}
 	.game-menu > summary::-webkit-details-marker {
 		display: none;
@@ -180,14 +199,15 @@
 	.menu-pop {
 		position: absolute;
 		right: 0;
-		top: calc(100% + 6px);
+		top: calc(100% + 8px);
 		z-index: 20;
 		display: flex;
 		flex-direction: column;
-		gap: 8px;
-		padding: 12px;
-		min-width: 210px;
+		gap: 10px;
+		padding: 14px;
+		min-width: 230px;
 		box-shadow: var(--shadow-lg);
+		animation: kid-pop 0.2s ease-out;
 	}
 	.menu-label {
 		font-size: 0.8rem;
@@ -200,22 +220,43 @@
 	}
 	.diffs .btn {
 		text-transform: capitalize;
+		flex: 1;
+		min-height: 40px;
 	}
 	.best {
 		margin: 0;
 		font-size: 0.85rem;
 	}
 	.done-card {
-		padding: 16px;
+		position: relative;
+		padding: 22px 16px 18px;
 		text-align: center;
 		width: 100%;
+		box-sizing: border-box;
 		max-width: var(--board-cap, 520px);
+		background: linear-gradient(160deg, color-mix(in srgb, var(--gold) 22%, var(--surface)), var(--surface) 70%);
+		box-shadow: var(--shadow-lg);
+		animation: kid-pop 0.35s ease-out;
+	}
+	.done-badge {
+		font-size: 2.2rem;
+		line-height: 1;
+		margin-bottom: 6px;
 	}
 	.done-card h2 {
 		margin: 0 0 4px;
-		font-size: 1.1rem;
+		font-family: var(--font-display);
+		font-size: 1.3rem;
 	}
 	.done-card .btn {
-		margin-top: 10px;
+		margin-top: 12px;
+		min-height: 48px;
+		padding-inline: 28px;
+	}
+	@media (prefers-reduced-motion: reduce) {
+		.menu-pop,
+		.done-card {
+			animation: none;
+		}
 	}
 </style>

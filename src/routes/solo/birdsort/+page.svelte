@@ -108,26 +108,48 @@
 	}
 	.clock {
 		font-variant-numeric: tabular-nums;
+		font-family: var(--font-display);
 		font-weight: 700;
-		color: var(--text-dim);
+		color: var(--text);
 		min-width: 3.5em;
-		text-align: right;
+		padding: 6px 10px;
+		border-radius: 999px;
+		background: var(--surface);
+		box-shadow: var(--shadow-sm);
+		text-align: center;
 	}
 	.best {
 		margin: 0;
 		font-size: 0.85rem;
 	}
 	.done-card {
-		padding: 16px;
+		padding: 18px 16px;
 		text-align: center;
 		width: 100%;
 		max-width: var(--board-cap, 520px);
+		border: 0;
+		border-radius: var(--radius);
+		background:
+			radial-gradient(ellipse 80% 90% at 50% 0%, rgba(44, 230, 155, 0.22), transparent 70%),
+			var(--surface);
+		box-shadow:
+			inset 0 0 0 2px rgba(44, 230, 155, 0.35),
+			var(--shadow);
+		animation: kid-pop 0.45s cubic-bezier(0.34, 1.56, 0.64, 1) both;
 	}
 	.done-card h2 {
 		margin: 0 0 4px;
-		font-size: 1.1rem;
+		font-size: 1.3rem;
 	}
 	.done-card .btn {
-		margin-top: 10px;
+		margin-top: 12px;
+		min-height: 48px;
+		min-width: 180px;
+		border-radius: 999px;
+	}
+	@media (prefers-reduced-motion: reduce) {
+		.done-card {
+			animation: none;
+		}
 	}
 </style>

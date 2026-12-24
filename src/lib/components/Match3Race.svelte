@@ -176,12 +176,26 @@
 
 <style>
 	.verdict {
+		width: fit-content;
+		max-width: 100%;
+		margin: 0 auto 10px;
+		padding: 10px 18px;
+		border-radius: 999px;
 		text-align: center;
+		font-family: var(--font-display, inherit);
 		font-weight: 700;
-		margin: 0 0 8px;
 		color: var(--text-dim);
+		background: var(--surface-2);
+		border: 1px solid var(--border);
+		box-shadow: inset 0 -3px 0 rgba(0, 0, 0, 0.2);
 	}
 	.verdict.won {
-		color: var(--accent);
+		color: #fff;
+		background: linear-gradient(180deg, #ff6f9c, #e0386a);
+		border-color: rgba(255, 255, 255, 0.18);
+		animation: kid-pop 0.45s cubic-bezier(0.34, 1.56, 0.64, 1) both;
+	}
+	@media (prefers-reduced-motion: reduce) {
+		.verdict.won { animation: none; }
 	}
 </style>

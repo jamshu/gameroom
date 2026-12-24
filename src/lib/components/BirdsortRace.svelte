@@ -62,13 +62,33 @@
 
 <style>
 	.verdict {
+		width: fit-content;
+		max-width: 100%;
+		margin: 0 auto 12px;
+		padding: 10px 22px;
+		border-radius: 999px;
 		text-align: center;
+		font-family: var(--font-display);
+		font-size: 1.1rem;
 		font-weight: 700;
-		margin: 0 0 8px;
-		color: var(--text-dim);
+		color: var(--text);
+		background: var(--surface);
+		box-shadow:
+			inset 0 -4px 0 rgba(0, 0, 0, 0.25),
+			var(--shadow-sm);
+		animation: kid-pop 0.45s cubic-bezier(0.34, 1.56, 0.64, 1) both;
 	}
 	.verdict.won {
-		color: var(--accent);
+		color: #2a1a00;
+		background: linear-gradient(180deg, #ffe07a, var(--gold));
+		box-shadow:
+			inset 0 -4px 0 rgba(0, 0, 0, 0.18),
+			0 0 30px rgba(255, 204, 51, 0.4);
+	}
+	@media (prefers-reduced-motion: reduce) {
+		.verdict {
+			animation: none;
+		}
 	}
 	.spectating {
 		text-align: center;

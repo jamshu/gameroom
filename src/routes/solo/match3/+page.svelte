@@ -129,34 +129,46 @@
 	<header class="solo-head">
 		<a class="btn btn--ghost btn--sm" href="/" aria-label="Back">←</a>
 		<h1 class="title">🍬 Candy Survival</h1>
-		<details class="game-menu">
-			<summary class="btn btn--ghost btn--sm" title="New game">⚙️</summary>
-			<div class="menu-pop card">
-				<button type="button" class="btn btn--primary btn--sm" onclick={newGame}>New game</button>
-				{#if best}
-					<p class="muted best">Best: <strong>{best.value.toLocaleString()}</strong></p>
-				{/if}
-				<p class="muted hint">Clear matches to keep the box from filling to the top.</p>
-			</div>
-		</details>
+		<span class="head-spacer" aria-hidden="true"></span>
 	</header>
 
-	{#if over}
-		<div class="card done-card">
-			<h2>Box full! {score.toLocaleString()} points</h2>
-			{#if improved}<p class="muted">🏆 New personal best!</p>{/if}
-			<button type="button" class="btn btn--primary" onclick={newGame}>Play again</button>
-		</div>
-	{/if}
+	<div class="stage">
+		<Match3Board {board} {score} {clearing} {praise} {dropping} disabled={over} onSwap={swap} />
 
-	<Match3Board {board} {score} {clearing} {praise} {dropping} disabled={over} onSwap={swap} />
+		{#if over}
+			<div class="done-scrim">
+				<div class="card done-card">
+					<div class="done-emoji" aria-hidden="true">🍭</div>
+					<h2>Box full! {score.toLocaleString()} points</h2>
+					{#if improved}<p class="muted">🏆 New personal best!</p>{/if}
+					<button type="button" class="btn btn--primary" onclick={newGame}>Play again</button>
+				</div>
+			</div>
+		{/if}
+	</div>
+
+	<p class="hint">Swap candies to match 3 — don't let the box fill to the top!</p>
+
+	<nav class="toolbar" aria-label="Game controls">
+		<button type="button" class="tool" onclick={newGame}>
+			<span class="tool-icon" aria-hidden="true">↻</span>
+			<span class="tool-label">New game</span>
+		</button>
+		<div class="tool tool--info">
+			<span class="tool-icon tool-icon--gold" aria-hidden="true">🏆</span>
+			<span class="tool-label">Best {best ? best.value.toLocaleString() : '—'}</span>
+		</div>
+		<div class="tool tool--info">
+			<span class="tool-icon tool-icon--blue" aria-hidden="true">⬇</span>
+			<span class="tool-label">{dropCount} per drop</span>
+		</div>
+	</nav>
 </div>
 
 <style>
 	.solo {
-		/* full canvas: bounded by width and by staying in view (svh); controls fold
-		   into the header menu so they cost no vertical room */
-		--board-cap: min(94vw, calc(100svh - 140px), 900px);
+		/* full canvas: bounded by width and by staying in view (svh) */
+		--board-cap: min(100%, calc(100svh - 300px), 620px);
 		display: flex;
 		flex-direction: column;
 		gap: 12px;
@@ -168,7 +180,11 @@
 		align-items: center;
 		gap: 12px;
 		width: 100%;
-		max-width: var(--board-cap, 520px);
+		max-width: 620px;
+	}
+	.head-spacer {
+		width: 44px;
+		flex: none;
 	}
 	.title {
 		margin: 0;
@@ -176,48 +192,128 @@
 		flex: 1;
 		text-align: center;
 	}
-	/* new-game + best folded into a kebab so the board gets the room */
-	.game-menu {
+
+	.stage {
 		position: relative;
+		display: flex;
+		justify-content: center;
+		width: 100%;
 	}
-	.game-menu > summary {
-		list-style: none;
-		cursor: pointer;
+	/* phones: let the tray run edge to edge, past the page gutter */
+	@media (max-width: 760px) {
+		.solo {
+			--board-cap: min(100%, calc(100svh - 280px));
+		}
+		.stage {
+			width: calc(100vw - 12px);
+			margin-inline: calc(50% - 50vw + 6px);
+		}
 	}
-	.game-menu > summary::-webkit-details-marker {
-		display: none;
+
+	.hint {
+		margin: 2px 0 0;
+		max-width: 360px;
+		text-wrap: balance;
+		text-align: center;
+		font-size: 0.82rem;
+		color: var(--text-faint);
 	}
-	.menu-pop {
-		position: absolute;
-		right: 0;
-		top: calc(100% + 6px);
-		z-index: 20;
+
+	/* bottom toolbar: round chunky buttons with tiny labels */
+	.toolbar {
+		display: flex;
+		justify-content: center;
+		gap: 22px;
+		width: 100%;
+		max-width: 420px;
+		padding: 10px 12px;
+		border-radius: var(--radius);
+		background: linear-gradient(180deg, var(--surface-2), var(--surface));
+		border: 1px solid var(--border);
+		box-shadow: var(--shadow);
+	}
+	.tool {
+		all: unset;
 		display: flex;
 		flex-direction: column;
-		gap: 8px;
-		padding: 12px;
-		min-width: 220px;
-		box-shadow: var(--shadow-lg);
+		align-items: center;
+		gap: 5px;
+		min-width: 72px;
+		-webkit-tap-highlight-color: transparent;
 	}
-	.best {
-		margin: 0;
-		font-size: 0.85rem;
+	button.tool {
+		cursor: pointer;
 	}
-	.hint {
-		margin: 0;
-		font-size: 0.78rem;
+	.tool-icon {
+		display: grid;
+		place-items: center;
+		width: 50px;
+		height: 50px;
+		border-radius: 50%;
+		font-size: 1.4rem;
+		font-weight: 800;
+		color: #fff;
+		background: linear-gradient(180deg, #ff6f9c, #e0386a);
+		box-shadow: inset 0 2px 0 rgba(255, 255, 255, 0.3), inset 0 -5px 0 rgba(0, 0, 0, 0.22), var(--shadow-sm);
+		transition: transform 0.12s cubic-bezier(0.34, 1.56, 0.64, 1);
+	}
+	.tool-icon--gold {
+		font-size: 1.2rem;
+		background: linear-gradient(180deg, #ffd85c, #e9a90f);
+	}
+	.tool-icon--blue {
+		background: linear-gradient(180deg, #5aa2ff, #2f6fe0);
+	}
+	button.tool:active .tool-icon {
+		transform: scale(0.9);
+	}
+	button.tool:focus-visible .tool-icon {
+		outline: 3px solid #fff;
+		outline-offset: 2px;
+	}
+	.tool-label {
+		font-size: 0.72rem;
+		font-weight: 600;
+		color: var(--text-dim);
+		font-variant-numeric: tabular-nums;
+		white-space: nowrap;
+	}
+
+	/* game over sits over the board, like a native modal */
+	.done-scrim {
+		position: absolute;
+		inset: 0;
+		z-index: 10;
+		display: grid;
+		place-items: center;
+		padding: 16px;
+		background: color-mix(in srgb, var(--bg) 55%, transparent);
+		backdrop-filter: blur(3px);
+		-webkit-backdrop-filter: blur(3px);
+		border-radius: 22px;
 	}
 	.done-card {
-		padding: 16px;
+		padding: 20px 22px;
 		text-align: center;
-		width: 100%;
-		max-width: var(--board-cap, 520px);
+		width: min(100%, 320px);
+		box-shadow: var(--shadow-lg);
+		animation: kid-pop 0.45s cubic-bezier(0.34, 1.56, 0.64, 1) both;
+	}
+	.done-emoji {
+		font-size: 3rem;
+		line-height: 1;
+		margin-bottom: 6px;
 	}
 	.done-card h2 {
 		margin: 0 0 4px;
-		font-size: 1.1rem;
+		font-size: 1.2rem;
 	}
 	.done-card .btn {
-		margin-top: 10px;
+		margin-top: 12px;
+		width: 100%;
+	}
+	@media (prefers-reduced-motion: reduce) {
+		.done-card { animation: none; }
+		.tool-icon { transition: none; }
 	}
 </style>

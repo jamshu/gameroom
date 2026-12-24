@@ -102,6 +102,7 @@
 		<ul class="rivals">
 			{#each rivals as r (r.uid)}
 				<li class:done={r.done}>
+					<span class="ravatar" aria-hidden="true">{r.name.slice(0, 1).toUpperCase()}</span>
 					<span class="rname">{r.name}</span>
 					<span class="bar"><i style="width:{r.pct}%"></i></span>
 					<span class="rpct">{r.done ? '✓' : `${r.pct}%`}</span>
@@ -111,7 +112,9 @@
 	{/if}
 
 	<div class="tree" class:locked>
+		<div class="canopy" aria-hidden="true"></div>
 		<div class="trunk" aria-hidden="true"></div>
+		<div class="ground" aria-hidden="true"></div>
 		<div class="branches">
 			{#each tubes as tube, ti (ti)}
 				<button
@@ -158,58 +161,83 @@
 	.stat {
 		display: inline-flex;
 		align-items: baseline;
-		gap: 5px;
-		padding: 3px 10px;
-		border-radius: var(--radius-sm);
-		background: var(--surface-2);
-		border: 1px solid var(--border);
+		gap: 6px;
+		padding: 6px 14px;
+		border-radius: 999px;
+		background: var(--surface);
+		box-shadow: var(--shadow-sm);
 		color: var(--text-dim);
 		font-variant-numeric: tabular-nums;
 	}
 	.stat strong {
-		color: var(--text);
+		color: var(--green);
+		font-family: var(--font-display);
+		font-size: 1.05rem;
 	}
 
-	/* rival ticker — shared shape with SudokuBoard; hidden in solo (empty array) */
+	/* rival ticker — native list rows; hidden in solo (empty array) */
 	.rivals {
 		list-style: none;
 		margin: 0;
-		padding: 0;
+		padding: 6px 12px;
 		width: 100%;
 		max-width: var(--board-cap, 520px);
 		display: flex;
 		flex-direction: column;
-		gap: 4px;
+		gap: 6px;
+		border-radius: var(--radius-sm);
+		background: var(--surface);
+		box-shadow: var(--shadow-sm);
 	}
 	.rivals li {
 		display: flex;
 		align-items: center;
-		gap: 8px;
+		gap: 10px;
+		min-height: 32px;
 		font-size: 0.85rem;
 		color: var(--text-dim);
+	}
+	.ravatar {
+		display: grid;
+		place-items: center;
+		flex: 0 0 26px;
+		height: 26px;
+		border-radius: 50%;
+		font-family: var(--font-display);
+		font-size: 12px;
+		font-weight: 700;
+		color: #fff;
+		background: linear-gradient(180deg, #4a4264, var(--surface-2));
+		box-shadow: inset 0 -2px 0 rgba(0, 0, 0, 0.25);
+	}
+	.rivals li.done .ravatar {
+		background: linear-gradient(180deg, #5ff0b5, #1fb57a);
 	}
 	.rname {
 		flex: 0 0 5.5em;
 		overflow: hidden;
 		text-overflow: ellipsis;
 		white-space: nowrap;
+		color: var(--text);
+		font-weight: 600;
 	}
 	.bar {
 		flex: 1;
-		height: 6px;
+		height: 8px;
 		border-radius: 999px;
 		background: var(--surface-2);
-		border: 1px solid var(--border);
+		box-shadow: inset 0 1px 2px rgba(0, 0, 0, 0.4);
 		overflow: hidden;
 	}
 	.bar i {
 		display: block;
 		height: 100%;
-		background: var(--accent);
+		border-radius: inherit;
+		background: linear-gradient(90deg, var(--accent), #ff8aa0);
 		transition: width 0.3s ease;
 	}
 	.rivals li.done .bar i {
-		background: var(--green, #22c55e);
+		background: linear-gradient(90deg, #1fb57a, var(--green, #22c55e));
 	}
 	.rpct {
 		flex: 0 0 2.5em;
@@ -224,107 +252,263 @@
 		max-width: var(--board-cap, 520px);
 		display: flex;
 		justify-content: center;
-		padding: 10px 0;
+		padding: 64px 0 46px;
+		border-radius: var(--radius);
+		overflow: hidden;
+		/* dusk sky behind the tree */
+		background:
+			radial-gradient(ellipse 70% 40% at 50% 0%, rgba(120, 220, 160, 0.18), transparent 70%),
+			linear-gradient(180deg, #2a3a5c 0%, #2b2742 55%, #241f30 100%);
+		box-shadow:
+			inset 0 1px 0 rgba(255, 255, 255, 0.08),
+			var(--shadow);
+		transition: opacity 0.2s ease;
 	}
 	.tree.locked {
 		opacity: 0.75;
 	}
-	/* central trunk running the height of the branch stack */
+	/* leafy crown over the top of the trunk */
+	.canopy {
+		position: absolute;
+		top: -40px;
+		left: 50%;
+		width: 260px;
+		height: 120px;
+		translate: -50% 0;
+		background:
+			radial-gradient(circle at 30% 50%, rgba(255, 255, 255, 0.18) 0 10px, transparent 11px),
+			radial-gradient(circle at 62% 42%, rgba(255, 255, 255, 0.14) 0 8px, transparent 9px),
+			radial-gradient(circle at 14% 66%, #2c8f4f 0 22px, transparent 23px),
+			radial-gradient(circle at 86% 66%, #2c8f4f 0 22px, transparent 23px),
+			radial-gradient(circle at 28% 58%, #3fbf6a 0 28px, transparent 29px),
+			radial-gradient(circle at 72% 58%, #37ad60 0 30px, transparent 31px),
+			radial-gradient(circle at 50% 72%, #2a8a4c 0 34px, transparent 35px),
+			radial-gradient(circle at 40% 36%, #52d27d 0 28px, transparent 29px),
+			radial-gradient(circle at 60% 34%, #48c574 0 28px, transparent 29px);
+		filter: drop-shadow(0 6px 8px rgba(0, 0, 0, 0.35));
+		pointer-events: none;
+	}
+	/* grassy ground the trunk stands in */
+	.ground {
+		position: absolute;
+		left: 0;
+		right: 0;
+		bottom: 0;
+		height: 34px;
+		background:
+			radial-gradient(ellipse 60% 100% at 50% 100%, #2f9a55, transparent 70%),
+			linear-gradient(180deg, transparent, rgba(47, 154, 85, 0.35));
+		pointer-events: none;
+	}
+	/* central trunk running the height of the branch stack: bark gradient + grain */
 	.trunk {
 		position: absolute;
-		top: 0;
-		bottom: 0;
+		top: 30px;
+		bottom: 14px;
 		left: 50%;
-		width: 18px;
+		width: 22px;
 		transform: translateX(-50%);
-		border-radius: 9px;
-		background: linear-gradient(90deg, #6b4423, #8a5a2b, #6b4423);
-		box-shadow: var(--shadow-lg);
+		border-radius: 11px 11px 6px 6px;
+		background:
+			repeating-linear-gradient(90deg, rgba(0, 0, 0, 0.14) 0 2px, transparent 2px 6px),
+			linear-gradient(90deg, #4e2f17, #8a5a2b 40%, #a06a36 55%, #5c3a1c);
+		box-shadow:
+			inset -3px 0 0 rgba(0, 0, 0, 0.2),
+			0 8px 20px rgba(0, 0, 0, 0.45);
 	}
 	.branches {
 		position: relative;
 		z-index: 1;
 		display: flex;
 		flex-direction: column;
-		gap: 10px;
 		width: 100%;
 	}
 
 	/* one branch = one tube. Right branches grow rightward, left ones mirror. */
 	.branch {
 		all: unset;
-		display: flex;
-		align-items: center;
-		gap: 6px;
-		width: 50%;
-		cursor: pointer;
-		padding: 4px 0;
-	}
-	.branch.right {
-		align-self: flex-end;
-		flex-direction: row;
-		padding-left: 9px; /* clear the trunk */
-	}
-	.branch.left {
-		align-self: flex-start;
-		flex-direction: row-reverse;
-		padding-right: 9px;
-	}
-
-	/* the woody twig the birds perch on */
-	.twig {
-		flex: 0 0 14px;
-		height: 6px;
-		border-radius: 3px;
-		background: #8a5a2b;
-	}
-	.branch.right .twig {
-		border-radius: 0 3px 3px 0;
-	}
-	.branch.left .twig {
-		border-radius: 3px 0 0 3px;
-	}
-
-	.perches {
+		position: relative;
 		display: flex;
 		align-items: center;
 		gap: 4px;
-		flex: 1;
+		max-width: 50%;
+		box-sizing: border-box;
+		cursor: pointer;
+		padding: 4px 0 8px;
+		-webkit-tap-highlight-color: transparent;
+	}
+	/* the long woody limb under the birds' feet */
+	.branch::before {
+		content: '';
+		position: absolute;
+		bottom: 4px;
+		height: 9px;
+		background:
+			repeating-linear-gradient(0deg, rgba(0, 0, 0, 0.12) 0 1px, transparent 1px 3px),
+			linear-gradient(180deg, #a06a36, #7a4c24 60%, #5c3a1c);
+		box-shadow: 0 3px 4px rgba(0, 0, 0, 0.35);
+		transition:
+			background 0.2s ease,
+			box-shadow 0.2s ease;
+	}
+	/* a leaf sprouting at the tip */
+	.branch::after {
+		content: '';
+		position: absolute;
+		bottom: 6px;
+		width: 14px;
+		height: 9px;
+		border-radius: 0 100% 0 100%;
+		background: linear-gradient(135deg, #5fdc88, #2f9a55);
+		pointer-events: none;
+	}
+	/* branches hug the trunk; consecutive ones (opposite sides) overlap by half a
+	   row so the tree is staggered rather than a tall ladder */
+	.branch + .branch {
+		margin-top: -10px;
+	}
+	.branch.right {
+		align-self: flex-start;
+		margin-left: 50%;
+		flex-direction: row;
+		padding-left: 11px; /* clear the trunk */
+		padding-right: 6px; /* bare tip past the last bird */
+	}
+	.branch.right::before {
+		left: 0;
+		right: 6px;
+		border-radius: 0 6px 6px 0;
+	}
+	.branch.right::after {
+		right: -4px;
+		rotate: -20deg;
+	}
+	.branch.left {
+		align-self: flex-end;
+		margin-right: 50%;
+		flex-direction: row-reverse;
+		padding-right: 11px;
+		padding-left: 6px;
+	}
+	.branch.left::before {
+		right: 0;
+		left: 6px;
+		border-radius: 6px 0 0 6px;
+	}
+	.branch.left::after {
+		left: -4px;
+		transform: scaleX(-1);
+		rotate: 20deg;
+	}
+	.branch:focus-visible {
+		outline: 3px solid var(--gold);
+		outline-offset: 2px;
+		border-radius: 999px;
+	}
+
+	/* a tiny knot where the limb meets the trunk */
+	.twig {
+		flex: 0 0 2px;
+		height: 6px;
+	}
+
+	.perches {
+		position: relative;
+		display: flex;
+		align-items: center;
+		gap: 3px;
+		flex: 0 0 auto;
 	}
 	.branch.left .perches {
 		flex-direction: row-reverse; /* index 0 stays nearest the trunk */
 	}
 
 	.perch {
+		position: relative;
 		display: grid;
 		place-items: center;
 		width: 34px;
 		height: 34px;
 		flex: 0 0 34px;
 		border-radius: 50%;
-		background: color-mix(in srgb, var(--border) 22%, transparent);
-		font-size: 1rem;
-		transition: transform 0.15s ease;
+		background: rgba(255, 255, 255, 0.04);
+		box-shadow: inset 0 0 0 2px rgba(255, 255, 255, 0.08);
+		font-size: 1.1rem;
+		transition: transform 0.18s cubic-bezier(0.34, 1.56, 0.64, 1);
 	}
+	/* glossy token: colour comes inline; bottom edge + drop shadow + highlight */
 	.perch.filled {
-		box-shadow: inset 0 -3px 6px rgba(0, 0, 0, 0.25);
+		box-shadow:
+			inset 0 -4px 0 rgba(0, 0, 0, 0.22),
+			inset 0 0 0 2px rgba(255, 255, 255, 0.18),
+			0 4px 6px rgba(0, 0, 0, 0.35);
+		animation: perch-pop 0.3s cubic-bezier(0.34, 1.56, 0.64, 1) both;
+	}
+	.perch.filled::after {
+		content: '';
+		position: absolute;
+		top: 3px;
+		left: 6px;
+		width: 55%;
+		height: 38%;
+		border-radius: 50%;
+		background: linear-gradient(180deg, rgba(255, 255, 255, 0.6), rgba(255, 255, 255, 0));
+		pointer-events: none;
+	}
+	.branch:active .perch.filled {
+		transform: scale(0.94);
 	}
 	/* the outer run of the held branch rises, as if about to take flight */
-	.perch.lift {
-		transform: translateY(-7px);
+	.perch.lift,
+	.branch:active .perch.lift {
+		transform: translateY(-9px) scale(1.06);
+		box-shadow:
+			inset 0 -4px 0 rgba(0, 0, 0, 0.22),
+			inset 0 0 0 2px rgba(255, 255, 255, 0.35),
+			0 10px 14px rgba(0, 0, 0, 0.4),
+			0 0 14px rgba(255, 204, 51, 0.55);
 	}
 
-	.branch.sel .twig {
-		background: var(--accent);
+	/* selected branch: the limb turns gold and glows */
+	.branch.sel::before {
+		background: linear-gradient(180deg, #ffe07a, var(--gold) 55%, #d99a12);
+		box-shadow:
+			0 0 0 2px rgba(255, 204, 51, 0.35),
+			0 0 18px rgba(255, 204, 51, 0.7);
 	}
 	.branch.wrong {
 		animation: shake 0.3s;
+	}
+	.branch.wrong::before {
+		background: linear-gradient(180deg, #ff8a8a, #d6334a);
 	}
 	@keyframes shake {
 		25% { transform: translateX(-3px); }
 		75% { transform: translateX(3px); }
 	}
+	@keyframes perch-pop {
+		from { transform: scale(0.6); opacity: 0; }
+	}
 	@media (prefers-reduced-motion: reduce) {
 		.branch.wrong { animation: none; }
+		.perch,
+		.perch.filled { animation: none; transition: none; }
+	}
+	@media (min-width: 761px) {
+		.tree {
+			max-width: min(var(--board-cap, 520px), 560px);
+		}
+		.perch {
+			width: 46px;
+			height: 46px;
+			flex-basis: 46px;
+			font-size: 1.45rem;
+		}
+		.perches {
+			gap: 5px;
+		}
+		.branch + .branch {
+			margin-top: -14px;
+		}
 	}
 </style>

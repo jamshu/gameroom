@@ -281,11 +281,13 @@
 
 <style>
 	.solo {
-		/* controls fold into the header menu; the board fills the room */
-		--board-cap: min(94vw, calc(100svh - 170px), 860px);
+		/* controls fold into the header menu; the board fills the room. The
+		   vertical term leaves space for the header, both player bars, the status
+		   pill and the bottom toolbar so the whole game fits one screen. */
+		--board-cap: min(100%, calc(100svh - 300px), 640px);
 		display: flex;
 		flex-direction: column;
-		gap: 12px;
+		gap: 10px;
 		align-items: center;
 		padding-bottom: 24px;
 	}
@@ -294,7 +296,7 @@
 		align-items: center;
 		gap: 12px;
 		width: 100%;
-		max-width: var(--board-cap, 520px);
+		max-width: max(var(--board-cap), 340px);
 	}
 	.title {
 		margin: 0;
@@ -338,19 +340,31 @@
 		padding: 12px 16px;
 		text-align: center;
 		width: 100%;
-		max-width: var(--board-cap, 520px);
+		max-width: var(--board-cap);
+		box-sizing: border-box;
 	}
-	/* give the reused ChessBoard card a definite full width so its board reaches
-	   --board-cap and centres, instead of shrinking to content in the centred host */
 	.board-host {
 		width: 100%;
-		max-width: calc(var(--board-cap, 520px) + 40px); /* board + the card's 20px padding each side */
+		max-width: var(--board-cap);
+	}
+	/* phones: let the board run (nearly) edge to edge past the page gutter */
+	@media (max-width: 760px) {
+		.solo {
+			--board-cap: 100%;
+		}
+		.board-host {
+			width: calc(100% + 20px);
+			max-width: none;
+			margin-inline: -10px;
+		}
+		.board-host :global(.chess-player),
+		.board-host :global(.game-actions),
+		.board-host :global(.moves) {
+			margin-inline: 10px;
+		}
 	}
 	.board-host :global(.card) {
 		width: 100%;
 		box-sizing: border-box;
-	}
-	.board-host :global(.board) {
-		margin-inline: auto;
 	}
 </style>

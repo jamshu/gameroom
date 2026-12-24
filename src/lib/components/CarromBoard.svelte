@@ -753,10 +753,9 @@
 	</div>
 {/snippet}
 
-<div class="card" style="padding:20px;">
+<div class="card cr-card">
 	<div class="carrom-head">
-		<span class="chip {myTeam === 'w' ? 'chip--green' : ''}">⚪ White: {game.scores.w} ({remaining('w')} left)</span>
-		<span class="chip {myTeam === 'b' ? 'chip--green' : ''}">⚫ Black: {game.scores.b} ({remaining('b')} left)</span>
+		<h2 class="section-title cr-title">🎯 Carrom</h2>
 		<span class="head-actions">
 			<button
 				class="btn btn--ghost btn--sm"
@@ -775,6 +774,18 @@
 				{muted ? '🔇' : '🔊'}
 			</button>
 		</span>
+	</div>
+	<div class="cr-scores">
+		{#each ['w', 'b'] as team (team)}
+			<span class="cr-team" class:cr-team--mine={myTeam === team} class:cr-team--now={currentTeam === team && !game.result}>
+				<span class="cr-coin cr-coin--{team}"></span>
+				<span class="cr-team-text">
+					<span class="cr-team-name">{team === 'w' ? 'White' : 'Black'}{myTeam === team ? ' · you' : ''}</span>
+					<span class="cr-team-left">{remaining(team)} left</span>
+				</span>
+				<span class="cr-team-score">{game.scores[team]}</span>
+			</span>
+		{/each}
 	</div>
 
 	{#if showThemes}
@@ -795,11 +806,11 @@
 	{/if}
 
 	{#if game.result}
-		<p class="chip chip--green" style="margin-bottom:10px;">
+		<p class="chip chip--green cr-banner cr-banner--win">
 			{game.result === 'w' ? '⚪ White' : '⚫ Black'} team wins! 🏆
 		</p>
 	{:else}
-		<p class="muted" style="margin:8px 0;">
+		<p class="muted cr-banner" class:cr-banner--mine={myTurn}>
 			{myTurn
 				? `Your shot (${myTeam === 'w' ? '⚪ white' : '⚫ black'}) — drag the striker along your line to place it, then pull back anywhere on the board and release to shoot.`
 				: `${nameOf(currentUid)}'s turn…`}
@@ -854,17 +865,134 @@
 </div>
 
 <style>
+	/* native-app shell: near edge-to-edge on a phone, capped on desktop */
+	.cr-card {
+		padding: 14px 12px 16px;
+		max-width: 640px;
+		margin-inline: auto;
+	}
+	@media (min-width: 761px) {
+		.cr-card { padding: 20px 22px 22px; }
+	}
 	.carrom-head {
 		display: flex;
-		flex-wrap: wrap;
 		align-items: center;
 		gap: 10px;
+		padding-inline: 4px;
 	}
+	.cr-title { margin: 0; }
 	.head-actions {
 		display: flex;
-		gap: 6px;
+		gap: 8px;
 		margin-left: auto;
 	}
+	.head-actions .btn {
+		display: grid;
+		place-items: center;
+		width: 44px;
+		height: 44px;
+		padding: 0;
+		border-radius: 50%;
+		font-size: 1.05rem;
+		touch-action: manipulation;
+	}
+	.head-actions .btn:active { transform: scale(0.92); }
+	.head-actions .btn[aria-expanded='true'] {
+		border-color: var(--accent);
+		box-shadow: 0 0 0 3px color-mix(in srgb, var(--accent) 25%, transparent);
+	}
+
+	/* scoreboard: one tile per team — coin, name, coins left, big score */
+	.cr-scores {
+		display: grid;
+		grid-template-columns: 1fr 1fr;
+		gap: 8px;
+		margin: 12px 0 10px;
+	}
+	.cr-team {
+		display: flex;
+		align-items: center;
+		gap: 10px;
+		min-height: 52px;
+		padding: 8px 12px 8px 10px;
+		border-radius: var(--radius-sm);
+		border: 1px solid var(--border);
+		background: linear-gradient(180deg, var(--surface-2), var(--surface));
+		box-shadow: inset 0 1px 0 rgba(255, 255, 255, 0.05), var(--shadow-sm);
+		transition: border-color 0.2s ease, box-shadow 0.2s ease;
+	}
+	.cr-team--now {
+		border-color: var(--accent);
+		box-shadow: 0 0 0 1px var(--accent), 0 6px 18px -8px var(--accent);
+	}
+	.cr-coin {
+		flex: 0 0 auto;
+		width: 26px;
+		height: 26px;
+		border-radius: 50%;
+		box-shadow: 0 2px 4px rgba(0, 0, 0, 0.45), inset 0 -2px 0 rgba(0, 0, 0, 0.2);
+	}
+	.cr-coin--w {
+		background: radial-gradient(circle at 35% 30%, #fff, #efe6d2 55%, #cbbd9c);
+	}
+	.cr-coin--b {
+		background: radial-gradient(circle at 35% 30%, #6a5a52, #2a211d 60%, #120d0b);
+		box-shadow: 0 2px 4px rgba(0, 0, 0, 0.45), inset 0 0 0 1px rgba(255, 255, 255, 0.12);
+	}
+	.cr-team-text {
+		display: flex;
+		flex-direction: column;
+		min-width: 0;
+		flex: 1;
+		line-height: 1.15;
+	}
+	.cr-team-name {
+		font-family: var(--font-display);
+		font-weight: 600;
+		font-size: 0.92rem;
+		white-space: nowrap;
+		overflow: hidden;
+		text-overflow: ellipsis;
+	}
+	.cr-team--mine .cr-team-name { color: var(--green); }
+	.cr-team-left {
+		font-size: 0.72rem;
+		font-weight: 600;
+		letter-spacing: 0.04em;
+		text-transform: uppercase;
+		color: var(--text-faint);
+	}
+	.cr-team-score {
+		font-family: var(--font-display);
+		font-weight: 700;
+		font-size: 1.6rem;
+		line-height: 1;
+		font-variant-numeric: tabular-nums;
+	}
+
+	/* turn banner above the board */
+	.cr-banner {
+		margin: 0 0 10px;
+		padding: 10px 14px;
+		border-radius: var(--radius-sm);
+		background: color-mix(in srgb, var(--surface-2) 70%, transparent);
+		border: 1px solid var(--border);
+		font-size: 0.86rem;
+		line-height: 1.35;
+	}
+	.cr-banner--mine {
+		color: var(--text);
+		border-color: color-mix(in srgb, var(--accent) 55%, var(--border));
+		background: linear-gradient(180deg, color-mix(in srgb, var(--accent) 12%, var(--surface-2)), var(--surface));
+	}
+	.cr-banner--win {
+		display: flex;
+		justify-content: center;
+		font-family: var(--font-display);
+		font-size: 1.05rem;
+		animation: kid-pop 0.4s ease-out;
+	}
+
 	.board-wrap {
 		position: relative;
 	}
@@ -878,6 +1006,9 @@
 		border-radius: var(--radius-sm);
 		touch-action: none;
 		display: block;
+		margin-inline: auto;
+		/* bevelled drop so the wooden board sits ON the page */
+		box-shadow: 0 0 0 1px rgba(255, 255, 255, 0.06), var(--shadow-lg, var(--shadow));
 	}
 	/* Your shot: the board itself breathes. CSS rather than a canvas rAF loop —
 	   draw() is $effect-driven, and a second persistent loop would fight the one
@@ -921,10 +1052,22 @@
 			animation: none;
 			box-shadow: 0 0 0 2px var(--accent);
 		}
+		.cr-banner--win { animation: none; }
+		.cr-team { transition: none; }
+		.head-actions .btn:active,
+		.fs-btn:active { transform: none; }
 	}
 	.fs-btn {
-		margin-top: 10px;
+		display: flex;
+		align-items: center;
+		justify-content: center;
+		min-height: 44px;
+		margin: 12px auto 0;
+		padding-inline: 18px;
+		border-radius: 999px;
+		touch-action: manipulation;
 	}
+	.fs-btn:active { transform: scale(0.95); }
 
 	/* Fullscreen overlay (CSS-driven; the shared module gates the native API to
 	   desktop). `svh` = small viewport height, so on phones the board never hides
@@ -983,19 +1126,35 @@
 		color: var(--text);
 	}
 	.turn-row {
-		display: flex;
-		flex-wrap: wrap;
+		display: grid;
+		grid-template-columns: repeat(auto-fit, minmax(150px, 1fr));
 		gap: 8px;
 		margin-top: 12px;
 	}
 	.turn-chip {
 		display: flex;
 		align-items: center;
-		gap: 6px;
-		font-size: 0.82rem;
-		padding: 3px 10px;
-		border-radius: 999px;
+		gap: 8px;
+		min-height: 44px;
+		font-family: var(--font-display);
+		font-weight: 600;
+		font-size: 0.88rem;
+		padding: 6px 12px 6px 8px;
+		border-radius: var(--radius-sm);
 		border: 1px solid var(--border);
+		background: linear-gradient(180deg, var(--surface-2), var(--surface));
+		box-shadow: inset 0 1px 0 rgba(255, 255, 255, 0.05);
+		min-width: 0;
+	}
+	/* fullscreen keeps the compact pill strip so the board keeps its height budget */
+	.fs-players .turn-row {
+		display: flex;
+		flex-wrap: wrap;
+	}
+	.fs-players .turn-chip {
+		min-height: 0;
+		padding: 3px 10px 3px 4px;
+		border-radius: 999px;
 	}
 	.turn-chip--now {
 		border-color: var(--accent);

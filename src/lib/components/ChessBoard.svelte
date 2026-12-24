@@ -490,6 +490,26 @@
 	const topColor = $derived(bottomColor === 'w' ? 'b' : 'w');
 	const kingGlyph = (c) => (c === 'w' ? '♔' : '♚');
 
+	// Display only: pieces each side has taken (missing from the opponent's set)
+	// plus the material lead, for the player bars. Promotions can push a count past
+	// the start set, so missing counts clamp at 0.
+	const START_SET = { q: 1, r: 2, b: 2, n: 2, p: 8 };
+	const PIECE_VAL = { q: 9, r: 5, b: 3, n: 3, p: 1 };
+	const captured = $derived.by(() => {
+		const left = { w: {}, b: {} };
+		for (const row of chess.board()) for (const p of row) if (p) left[p.color][p.type] = (left[p.color][p.type] || 0) + 1;
+		const out = { w: { list: [], pts: 0 }, b: { list: [], pts: 0 } };
+		for (const taker of ['w', 'b']) {
+			const victim = taker === 'w' ? 'b' : 'w';
+			for (const t of Object.keys(START_SET)) {
+				const n = Math.max(0, START_SET[t] - (left[victim][t] || 0));
+				for (let i = 0; i < n; i++) out[taker].list.push({ color: victim, type: t });
+				out[taker].pts += n * PIECE_VAL[t];
+			}
+		}
+		return out;
+	});
+
 	/* ---- resign / draw ---------------------------------------------------- */
 
 	const drawOfferedByMe = $derived(!!game.drawOffer && game.drawOffer === myUid);
@@ -584,13 +604,26 @@
 	}
 </script>
 
-<div class="card" style="padding:20px;">
+<div class="card chess-card">
 	<!-- each player on their own side: opponent bar above the board, my bar below -->
 	{#snippet playerBar(color)}
-		<div class="chess-player">
-			<Avatar uid={game.players[color]} name={nameOf(game.players[color])} size={28} />
-			<img class="mini" src={theme.src(color, 'K')} alt={color === 'w' ? 'white' : 'black'} />
-			<span class="side-name">{nameOf(game.players[color])}</span>
+		{@const other = color === 'w' ? 'b' : 'w'}
+		{@const lead = captured[color].pts - captured[other].pts}
+		<div class="chess-player" class:chess-player--turn={!game.result && chess.turn() === color}>
+			<span class="cp-avatar">
+				<Avatar uid={game.players[color]} name={nameOf(game.players[color])} size={38} />
+				<img class="mini" src={theme.src(color, 'K')} alt={color === 'w' ? 'white' : 'black'} />
+			</span>
+			<span class="cp-info">
+				<span class="side-name">{nameOf(game.players[color])}</span>
+				<span class="cp-caps" aria-hidden="true">
+					{#if !captured[color].list.length}<span class="cp-side">{color === 'w' ? 'White' : 'Black'}</span>{/if}
+					{#each captured[color].list as c, i (i)}
+						<img class="cap" class:cap--new={c.type !== captured[color].list[i - 1]?.type} src={theme.src(c.color, c.type)} alt="" />
+					{/each}
+					{#if lead > 0}<span class="cp-lead">+{lead}</span>{/if}
+				</span>
+			</span>
 			{#if game.clock}
 				<span class="clock" class:clock--live={clock.ticking === color} class:clock--low={lowTime(clock[color])}>
 					{formatClock(clock[color])}
@@ -700,17 +733,15 @@
 	{#snippet matchActions()}
 		{#if myColor && !game.result}
 			{#if !solo}
-				<button class="btn btn--ghost btn--sm" onclick={offerDraw} disabled={!!game.drawOffer}>½ Offer draw</button>
+				<button class="btn btn--ghost btn--sm tb" onclick={offerDraw} disabled={!!game.drawOffer}><span class="tb-ic">½</span> <span class="tb-lbl">Offer draw</span></button>
 			{/if}
-			<button class="btn btn--ghost btn--sm btn--danger" onclick={resign}>⚑ Resign</button>
+			<button class="btn btn--ghost btn--sm btn--danger tb" onclick={resign}><span class="tb-ic">⚑</span> <span class="tb-lbl">Resign</span></button>
 		{/if}
 	{/snippet}
 
-	{#if !fs.isFs}{@render statusLine()}{/if}
-
 	<div class="board-wrap" class:board-wrap--fs={fs.isFs} bind:this={boardWrap} use:portal={fs.isFs}>
 		<div class="board" style={theme.style} bind:this={boardEl}>
-			{#each squares as s (s.sq)}
+			{#each squares as s, i (s.sq)}
 				<button
 					class="sq {s.dark ? 'sq--dark' : ''} {selected === s.sq ? 'sq--sel' : ''} {legalTargets.includes(s.sq) ? 'sq--hint' : ''}"
 					class:sq--last={!reviewHint && lastMove && (lastMove.from === s.sq || lastMove.to === s.sq)}
@@ -724,6 +755,8 @@
 					onpointermove={tiltMove}
 					onpointerleave={tiltLeave}
 				>
+					{#if i % 8 === 0}<span class="coord coord--rank" aria-hidden="true">{s.sq[1]}</span>{/if}
+					{#if i >= 56}<span class="coord coord--file" aria-hidden="true">{s.sq[0]}</span>{/if}
 					{#if s.img}
 						<span class="glow"></span>
 						<span class="contact"></span>
@@ -735,13 +768,9 @@
 				</button>
 			{/each}
 		</div>
-		<button
-			class="btn btn--ghost btn--sm fs-btn"
-			onclick={fs.toggle}
-			title={fs.isFs ? 'Exit fullscreen (Esc)' : 'Fullscreen board'}
-		>
-			{fs.isFs ? '✕ Exit' : '⛶ Fullscreen'}
-		</button>
+		{#if fs.isFs}
+			<button class="btn btn--ghost btn--sm fs-btn" onclick={fs.toggle} title="Exit fullscreen (Esc)">✕ Exit</button>
+		{/if}
 		{#if fs.isFs && game.clock}
 			<div class="fs-player fs-player--top">
 				<span class="side-name">{nameOf(game.players[topColor])}</span>
@@ -774,6 +803,7 @@
 	{@render playerBar(bottomColor)}
 
 	{#if !fs.isFs}
+		<div class="status-row">{@render statusLine()}</div>
 		{@render reviewInfo()}
 		{@render reviewBar()}
 		{@render hintBar()}
@@ -783,21 +813,28 @@
 	<div class="game-actions">
 		<!-- Theme and mute deliberately stay card-only; they are not match controls
 		     and the fullscreen overlay has no room to spare. -->
-		{#if !fs.isFs}{@render matchActions()}{/if}
+		{#if !fs.isFs}
+			{@render matchActions()}
+			<!-- the exit copy lives in the portaled .board-wrap; only one renders -->
+			<button class="btn btn--ghost btn--sm fs-btn tb" onclick={fs.toggle} title="Fullscreen board">
+				<span class="tb-ic">⛶</span> <span class="tb-lbl">Fullscreen</span>
+			</button>
+		{/if}
 		<button
-			class="btn btn--ghost btn--sm"
+			class="btn btn--ghost btn--sm tb"
+			class:tb--on={showThemes}
 			onclick={() => (showThemes = !showThemes)}
 			aria-expanded={showThemes}
 		>
-			🎨 Theme
+			<span class="tb-ic">🎨</span> <span class="tb-lbl">Theme</span>
 		</button>
 		<button
-			class="btn btn--ghost btn--sm"
+			class="btn btn--ghost btn--sm tb"
 			onclick={toggleMute}
 			aria-label={muted ? 'Turn move sounds on' : 'Turn move sounds off'}
 			title={muted ? 'Move sounds off' : 'Move sounds on'}
 		>
-			{muted ? '🔇' : '🔊'}
+			<span class="tb-ic">{muted ? '🔇' : '🔊'}</span> <span class="tb-lbl">Sound</span>
 		</button>
 	</div>
 
@@ -834,73 +871,204 @@
 </div>
 
 <style>
-	/* a player row: avatar + colour + name on the left, clock on the right */
+	/* Frameless host: the board and its bars sit straight on the page like a
+	   native chess app, rather than as a card nested in the page's card. Keeps
+	   the .card class for anything that selects on it. */
+	.chess-card {
+		padding: 0;
+		background: none;
+		border: none;
+		box-shadow: none;
+		display: flex;
+		flex-direction: column;
+	}
+	@media (hover: hover) {
+		.chess-card:hover {
+			border-color: transparent;
+		}
+	}
+
+	/* a player row: avatar + name + captured pieces on the left, clock on the right */
 	.chess-player {
 		display: flex;
 		align-items: center;
-		gap: 8px;
+		gap: 12px;
 		min-width: 0;
-		margin-block: 8px;
+		margin-block: 10px;
+		padding: 8px 12px 8px 8px;
+		border-radius: 18px;
+		background: linear-gradient(180deg, color-mix(in srgb, var(--surface-2) 70%, transparent), color-mix(in srgb, var(--surface) 60%, transparent));
+		box-shadow:
+			inset 0 1px 0 color-mix(in srgb, var(--text) 7%, transparent),
+			var(--shadow-sm);
+		transition: box-shadow 0.25s ease;
 	}
-	.chess-player .clock {
-		margin-left: auto; /* push the clock to the right edge of the row */
+	/* side to move: a soft accent edge so whose turn it is reads at a glance */
+	.chess-player--turn {
+		box-shadow:
+			inset 0 1px 0 color-mix(in srgb, var(--text) 7%, transparent),
+			inset 3px 0 0 var(--accent),
+			0 0 0 1px color-mix(in srgb, var(--accent) 35%, transparent),
+			0 6px 22px -8px color-mix(in srgb, var(--accent) 55%, transparent);
+	}
+	.cp-avatar {
+		position: relative;
+		flex: none;
+		display: grid;
+		border-radius: 50%;
+		box-shadow: 0 0 0 2px var(--bg), 0 0 0 3px var(--border);
+	}
+	.chess-player--turn .cp-avatar {
+		box-shadow: 0 0 0 2px var(--bg), 0 0 0 4px var(--accent);
+	}
+	.cp-avatar :global(.avatar) {
+		border-radius: 50%;
+	}
+	/* side badge: the king of this player's colour, tucked on the avatar */
+	.mini {
+		position: absolute;
+		right: -6px;
+		bottom: -6px;
+		width: 20px;
+		height: 20px;
+		padding: 1px;
+		border-radius: 50%;
+		background: var(--surface-2);
+		box-shadow: 0 0 0 2px var(--bg);
+	}
+	.cp-info {
+		display: flex;
+		flex-direction: column;
+		min-width: 0;
+		flex: 1;
+		gap: 2px;
 	}
 	.side-name {
 		overflow: hidden;
 		text-overflow: ellipsis;
 		white-space: nowrap;
+		font-weight: 700;
+		font-size: 0.98rem;
+		line-height: 1.2;
 	}
-	.mini {
-		width: 22px;
-		height: 22px;
+	.cp-caps {
+		display: flex;
+		align-items: center;
+		min-height: 18px;
+		overflow: hidden;
+	}
+	.cap {
+		width: 18px;
+		height: 18px;
+		margin-left: -9px; /* same-type pieces stack like a chess.com tray */
+		filter: drop-shadow(0 1px 1px rgba(0, 0, 0, 0.45));
+	}
+	.cap:first-child {
+		margin-left: 0;
+	}
+	.cap--new:not(:first-child) {
+		margin-left: -3px;
+	}
+	.cp-side {
+		font-size: 0.75rem;
+		font-weight: 600;
+		color: var(--text-faint, var(--text-dim));
+	}
+	.cp-lead {
+		margin-left: 6px;
+		font-size: 0.75rem;
+		font-weight: 700;
+		color: var(--text-dim);
 	}
 	.clock {
 		font-variant-numeric: tabular-nums;
+		font-family: var(--font-display);
 		font-weight: 700;
-		font-size: 0.95rem;
-		padding: 2px 8px;
-		border-radius: var(--radius-sm);
-		background: var(--surface-2);
-		border: 1px solid var(--border);
+		font-size: 1.15rem;
+		min-width: 76px;
+		text-align: center;
+		padding: 6px 12px;
+		border-radius: 12px;
+		background: color-mix(in srgb, var(--bg) 70%, #000);
+		box-shadow: inset 0 2px 4px rgba(0, 0, 0, 0.45), inset 0 -1px 0 color-mix(in srgb, var(--text) 6%, transparent);
 		color: var(--text-dim);
 	}
-	/* the side actually burning time */
+	.chess-player .clock {
+		margin-left: auto;
+	}
+	/* the side actually burning time — a lit clock face */
 	.clock--live {
-		color: var(--text);
-		border-color: var(--accent);
-		background: color-mix(in srgb, var(--accent) 14%, transparent);
+		color: #1a1424;
+		background: linear-gradient(180deg, #fff, #e9e4f2);
+		box-shadow: inset 0 -3px 0 rgba(0, 0, 0, 0.14), 0 4px 14px -4px rgba(255, 255, 255, 0.35);
 	}
 	.clock--low {
-		color: var(--red);
-		border-color: color-mix(in srgb, var(--red) 55%, transparent);
-		background: color-mix(in srgb, var(--red) 14%, transparent);
+		color: #fff;
+		background: linear-gradient(180deg, color-mix(in srgb, var(--red) 92%, #fff), var(--red));
+		box-shadow: inset 0 -3px 0 rgba(0, 0, 0, 0.2), 0 4px 16px -4px var(--red);
 	}
 
 	.board-wrap {
 		position: relative;
 	}
 	.board {
+		position: relative;
 		display: grid;
 		grid-template-columns: repeat(8, 1fr);
 		aspect-ratio: 1;
+		width: 100%;
+		margin-inline: auto;
+		box-sizing: border-box;
 		/* the room page raises this while a game is on and chat is hidden; the
 		   fallback is the lobby/standalone size. Squares and pieces are sized in
 		   %, so the board just scales. */
 		max-width: var(--board-cap, 520px);
-		/* Premium framed board: a dark inner edge, an outer ring, a lift shadow.
-		   Tones derived from theme vars so it suits any board palette. */
-		border: 3px solid color-mix(in srgb, var(--border) 55%, #000);
-		border-radius: var(--radius-sm);
+		/* Rich frame: a dark bevelled rim with a lit top edge, a faint outer ring
+		   and a deep soft drop shadow, so the board sits on the page like an object. */
+		border: 5px solid #120e19;
+		border-radius: 16px;
 		box-shadow:
-			0 0 0 3px color-mix(in srgb, var(--surface-2) 88%, #000),
-			0 0 0 4px color-mix(in srgb, #fff 8%, transparent),
-			var(--shadow-lg);
+			0 0 0 1px color-mix(in srgb, #fff 10%, transparent),
+			0 1px 0 1px color-mix(in srgb, #fff 14%, transparent),
+			0 24px 48px -16px rgba(0, 0, 0, 0.75),
+			0 8px 18px -6px rgba(0, 0, 0, 0.5);
 		overflow: hidden;
 	}
-	.fs-btn {
-		margin-top: 10px;
+	/* glassy top-light over the whole surface; never intercepts taps */
+	.board::after {
+		content: '';
+		position: absolute;
+		inset: 0;
+		pointer-events: none;
+		z-index: 4;
+		background: linear-gradient(160deg, rgba(255, 255, 255, 0.1), transparent 38%, transparent 70%, rgba(0, 0, 0, 0.1));
+		box-shadow: inset 0 0 0 1px rgba(0, 0, 0, 0.25);
+		border-radius: 11px;
 	}
-
+	/* subtle coordinates in the corner squares, tinted off the opposite square
+	   colour so they read on any board theme */
+	.coord {
+		position: absolute;
+		font-size: clamp(8px, 2.2vw, 12px);
+		font-weight: 700;
+		line-height: 1;
+		pointer-events: none;
+		user-select: none;
+		color: var(--sq-d, #779556);
+		opacity: 0.9;
+		z-index: 1;
+	}
+	.sq--dark .coord {
+		color: var(--sq-l, #ebecd0);
+	}
+	.coord--rank {
+		top: 4%;
+		left: 5%;
+	}
+	.coord--file {
+		bottom: 3%;
+		right: 6%;
+	}
 	/* Fullscreen. On mobile this is the ONLY path (native requestFullscreen is
 	   gated to desktop in the script) because it's the robust one. The key mobile
 	   fix: size by `svh`, the SMALL viewport height — `dvh`/`vh` track the large
@@ -1176,7 +1344,9 @@
 	/* Highlights sit OVER the theme square colour (glassy) rather than replacing it,
 	   so the board palette always shows through. */
 	.sq--sel {
-		box-shadow: inset 0 0 0 4px color-mix(in srgb, var(--accent) 88%, #fff);
+		box-shadow:
+			inset 0 0 0 100px color-mix(in srgb, var(--accent) 26%, transparent),
+			inset 0 0 0 3px color-mix(in srgb, var(--accent) 80%, #fff);
 	}
 	/* last move played — soft warm wash over the from/to squares */
 	.sq--last {
@@ -1223,15 +1393,99 @@
 		box-shadow: inset 0 0 0 6px color-mix(in srgb, var(--accent) 45%, transparent);
 	}
 
+	/* chunky, native-feeling square states */
+	.board-wrap--fs .board::after {
+		border-radius: 0;
+	}
+	.sq:active .lift {
+		scale: 0.94;
+	}
+	.sq--sel .lift {
+		animation: chess-pick 0.22s cubic-bezier(0.34, 1.56, 0.64, 1);
+	}
+	@keyframes chess-pick {
+		50% {
+			scale: 1.12;
+		}
+	}
+	.sq--hint:not(:has(.piece))::after {
+		animation: chess-dot 0.2s cubic-bezier(0.34, 1.56, 0.64, 1);
+	}
+	@keyframes chess-dot {
+		from {
+			scale: 0.3;
+			opacity: 0;
+		}
+	}
+	@media (prefers-reduced-motion: reduce) {
+		.sq--sel .lift,
+		.sq--hint:not(:has(.piece))::after {
+			animation: none;
+		}
+		.sq:active .lift {
+			scale: none;
+		}
+	}
+
+	/* status: a centred pill under my bar */
+	.status-row {
+		display: flex;
+		flex-direction: column;
+		align-items: center;
+		gap: 6px;
+	}
+	.status-row > :global(p) {
+		margin: 0 !important;
+	}
+	.status-row > :global(p.muted) {
+		padding: 6px 14px;
+		border-radius: 999px;
+		font-size: 0.85rem;
+		font-weight: 600;
+		background: color-mix(in srgb, var(--surface-2) 70%, transparent);
+		box-shadow: inset 0 1px 0 color-mix(in srgb, var(--text) 6%, transparent);
+	}
+
+	/* history scrubber: a segmented pill of round transport keys */
 	.review {
 		display: flex;
 		align-items: center;
+		justify-content: center;
 		flex-wrap: wrap; /* the play toggle makes six controls — wrap on narrow phones */
-		gap: 6px;
+		gap: 4px;
 		margin-top: 10px;
+	}
+	.chess-card > .review {
+		align-self: center;
+		padding: 4px;
+		border-radius: 999px;
+		background: color-mix(in srgb, var(--surface) 80%, transparent);
+		box-shadow: inset 0 1px 0 color-mix(in srgb, var(--text) 6%, transparent), var(--shadow-sm);
+	}
+	.chess-card > .review > :global(.btn) {
+		min-width: 44px;
+		min-height: 44px;
+		padding: 0 10px;
+		border-radius: 999px;
+		border-color: transparent;
+		box-shadow: none;
+		color: var(--text);
+	}
+	.chess-card > .review > :global(.btn:not(:disabled):hover) {
+		background: var(--surface-2);
+	}
+	.chess-card > .review > :global(.btn:disabled) {
+		opacity: 0.3;
+	}
+	.chess-card > .review > :global(.btn:not(:disabled):active) {
+		transform: scale(0.9);
 	}
 	.review-play {
 		white-space: nowrap;
+	}
+	.chess-card > .review > .review-play {
+		padding: 0 14px;
+		background: var(--surface-2);
 	}
 	.review-pos {
 		font-size: 0.8rem;
@@ -1239,16 +1493,22 @@
 		font-variant-numeric: tabular-nums;
 		min-width: 68px;
 		text-align: center;
+		font-weight: 600;
 	}
 	/* post-game review verdict for the move played from the viewed position */
 	.review-info {
 		display: flex;
 		align-items: center;
+		justify-content: center;
 		flex-wrap: wrap;
 		gap: 8px;
 		margin-top: 10px;
+		padding: 8px 12px;
+		border-radius: var(--radius-sm);
+		background: color-mix(in srgb, var(--surface) 80%, transparent);
 		font-size: 0.85rem;
 		color: var(--text-dim);
+		animation: kid-pop 0.3s ease-out;
 	}
 	.review-info .tag {
 		font-weight: 800;
@@ -1256,6 +1516,7 @@
 		border-radius: 999px;
 		color: #fff;
 		background: var(--text-dim);
+		box-shadow: inset 0 -2px 0 rgba(0, 0, 0, 0.2);
 	}
 	.review-info[data-tag='Best'] .tag,
 	.review-info[data-tag='Good'] .tag {
@@ -1280,6 +1541,7 @@
 	.hint {
 		display: flex;
 		align-items: center;
+		justify-content: center;
 		gap: 8px;
 		margin-top: 10px;
 	}
@@ -1298,26 +1560,105 @@
 		flex-wrap: wrap;
 		gap: 8px;
 		margin-top: 12px;
-		padding: 8px 12px;
+		padding: 10px 14px;
 		border-radius: var(--radius-sm);
-		background: var(--surface-2);
+		background: linear-gradient(180deg, var(--surface-2), var(--surface));
 		border: 1px solid var(--accent);
+		box-shadow: 0 6px 20px -8px color-mix(in srgb, var(--accent) 60%, transparent);
+		animation: kid-pop 0.3s ease-out;
 	}
 	.draw-actions {
 		display: flex;
 		gap: 6px;
 	}
+
+	/* bottom toolbar: round icon keys with tiny labels, like a native tab row */
 	.game-actions {
 		display: flex;
-		flex-wrap: wrap;
-		gap: 8px;
-		margin-top: 12px;
+		justify-content: space-around;
+		align-items: flex-start;
+		gap: 4px;
+		margin-top: 14px;
+		padding: 8px 6px;
+		border-radius: 22px;
+		background: linear-gradient(180deg, color-mix(in srgb, var(--surface-2) 75%, transparent), color-mix(in srgb, var(--surface) 75%, transparent));
+		box-shadow: inset 0 1px 0 color-mix(in srgb, var(--text) 7%, transparent), var(--shadow-sm);
+	}
+	.game-actions > .tb {
+		flex-direction: column;
+		gap: 4px;
+		flex: 1 1 0;
+		min-width: 56px;
+		max-width: 92px;
+		min-height: 0;
+		padding: 0;
+		border: none;
+		background: none;
+		box-shadow: none;
+		color: var(--text-dim);
+	}
+	.game-actions > .tb .tb-ic {
+		display: grid;
+		place-items: center;
+		width: 46px;
+		height: 46px;
+		border-radius: 50%;
+		font-size: 1.25rem;
+		line-height: 1;
+		background: linear-gradient(180deg, color-mix(in srgb, var(--text) 9%, var(--surface-2)), var(--surface-2));
+		box-shadow:
+			inset 0 1px 0 color-mix(in srgb, var(--text) 14%, transparent),
+			inset 0 -4px 0 rgba(0, 0, 0, 0.22),
+			0 3px 8px -2px rgba(0, 0, 0, 0.45);
+		transition: transform 0.12s ease, box-shadow 0.12s ease;
+	}
+	.game-actions > .tb .tb-lbl {
+		font-size: 0.7rem;
+		font-weight: 600;
+		letter-spacing: 0.01em;
+	}
+	.game-actions > .tb:not(:disabled):active {
+		transform: none;
+	}
+	.game-actions > .tb:not(:disabled):active .tb-ic {
+		transform: scale(0.9) translateY(2px);
+		box-shadow:
+			inset 0 1px 0 color-mix(in srgb, var(--text) 10%, transparent),
+			inset 0 -1px 0 rgba(0, 0, 0, 0.22);
+	}
+	.game-actions > .tb--on .tb-ic {
+		background: linear-gradient(180deg, color-mix(in srgb, var(--accent) 80%, #fff), var(--accent));
+	}
+	.game-actions > .tb--on {
+		color: var(--text);
+	}
+	.game-actions > .btn--danger {
+		color: var(--red);
+	}
+	.game-actions > .btn--danger .tb-ic {
+		color: var(--red);
+		background: linear-gradient(180deg, color-mix(in srgb, var(--red) 22%, var(--surface-2)), color-mix(in srgb, var(--red) 10%, var(--surface-2)));
+	}
+	@media (prefers-reduced-motion: reduce) {
+		.game-actions > .tb .tb-ic {
+			transition: none;
+		}
+		.review-info,
+		.draw-offer {
+			animation: none;
+		}
 	}
 
 	/* theme picker styling lives in ThemePicker.svelte, shared by all boards */
 	.moves {
-		margin-top: 10px;
+		margin-top: 12px;
+		padding: 8px 12px;
+		border-radius: var(--radius-sm);
+		background: color-mix(in srgb, var(--surface) 70%, transparent);
 		font-size: 0.8rem;
-		word-break: break-word;
+		font-variant-numeric: tabular-nums;
+		white-space: nowrap;
+		overflow-x: auto;
+		scrollbar-width: none;
 	}
 </style>

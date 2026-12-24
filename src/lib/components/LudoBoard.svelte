@@ -589,9 +589,10 @@
 	const winnerName = $derived(game.result ? nameOf(game.result) : null);
 </script>
 
-<div class="card" style="padding:18px; {theme.style}">
+<div class="card ld-card" style={theme.style}>
 	<div class="ld-head">
 		<h2 class="section-title" style="margin:0;">🎲 Ludo</h2>
+		<div class="ld-actions">
 		<button
 			class="sound-btn"
 			onclick={() => (showThemes = !showThemes)}
@@ -604,6 +605,7 @@
 		<button class="sound-btn" onclick={toggleMute} aria-label={muted ? 'Turn sound on' : 'Turn sound off'}>
 			{muted ? '🔇' : '🔊'}
 		</button>
+		</div>
 	</div>
 
 	{#if showThemes}
@@ -631,7 +633,10 @@
 			{#each game.players as uid (uid)}
 				<div class="pl" class:pl--now={uid === currentUid && !game.result} style="--pc:{cssColor(game.colors[uid])}">
 					<Avatar uid={Number(uid)} name={nameOf(uid)} size={30} ring={uid === game.result ? 'gold' : uid === currentUid && !game.result ? 'accent' : 'none'} glow={uid === game.result || (uid === currentUid && !game.result)} />
-					<span class="pl-name">{nameOf(uid)}{Number(uid) === myUid ? ' (you)' : ''}</span>
+					<span class="pl-text">
+						<span class="pl-name">{nameOf(uid)}{Number(uid) === myUid ? ' (you)' : ''}</span>
+						<span class="pl-sub">{uid === game.result ? 'Winner' : uid === currentUid && !game.result ? 'Playing' : 'Waiting'}</span>
+					</span>
 					<span class="pl-dot"></span>
 				</div>
 			{/each}
@@ -734,7 +739,7 @@
 				<span class="muted"><strong>{nameOf(currentUid)}</strong>'s turn…</span>
 			{/if}
 			{#if lastRoll && !game.result}<span class="roll-log">🎲 {lastRoll}</span>{/if}
-			{#if myColor}<span class="you-are">You are <span class="swatch" style="background:{cssColor(myColor)}"></span>{myColor}</span>{/if}
+			{#if myColor}<span class="you-are">You are <span class="swatch" style="background:{cssColor(myColor)}"></span><span class="you-color">{myColor}</span></span>{/if}
 		</div>
 	</div>
 
@@ -749,56 +754,115 @@
 </div>
 
 <style>
+	/* native-app shell: the card goes nearly edge-to-edge on a phone so the board
+	   gets the full width; capped on desktop so it never sprawls */
+	.ld-card {
+		padding: 14px 12px 16px;
+		max-width: 620px;
+		margin-inline: auto;
+	}
+	@media (min-width: 761px) {
+		.ld-card { padding: 20px 22px 22px; }
+	}
 	.ld-head {
 		display: flex;
 		align-items: center;
 		justify-content: space-between;
 		gap: 10px;
 		margin-bottom: 12px;
+		padding-inline: 4px;
+	}
+	.ld-actions {
+		display: flex;
+		gap: 8px;
 	}
 	.sound-btn {
-		background: none;
-		border: 1px solid var(--border);
+		display: grid;
+		place-items: center;
+		width: 44px;
+		height: 44px;
 		border-radius: 50%;
-		width: 32px;
-		height: 32px;
-		font-size: 0.95rem;
+		border: 1px solid color-mix(in srgb, #fff 8%, var(--border));
+		background: linear-gradient(180deg, var(--surface-2), var(--surface));
+		box-shadow: inset 0 1px 0 rgba(255, 255, 255, 0.07), inset 0 -3px 0 rgba(0, 0, 0, 0.22), var(--shadow-sm);
+		font-size: 1.05rem;
 		cursor: pointer;
 		color: var(--text);
+		touch-action: manipulation;
+		transition: transform 0.12s ease, border-color 0.15s ease;
 	}
 	.sound-btn:hover { border-color: var(--accent); }
+	.sound-btn:active { transform: scale(0.92); }
+	.sound-btn[aria-expanded='true'] {
+		border-color: var(--accent);
+		box-shadow: 0 0 0 3px color-mix(in srgb, var(--accent) 25%, transparent), inset 0 -3px 0 rgba(0, 0, 0, 0.22);
+	}
 
+	/* players: native "seat" tiles — avatar, name, status line, colour pip */
 	.players {
-		display: flex;
-		flex-wrap: wrap;
+		display: grid;
+		grid-template-columns: repeat(auto-fit, minmax(150px, 1fr));
 		gap: 8px;
-		margin-bottom: 14px;
+		margin-bottom: 12px;
 	}
 	.pl {
 		display: flex;
 		align-items: center;
-		gap: 8px;
-		padding: 5px 12px 5px 6px;
+		gap: 10px;
+		min-height: 48px;
+		padding: 7px 12px 7px 8px;
 		border: 1px solid var(--border);
-		border-radius: 999px;
-		background: var(--surface);
+		border-radius: var(--radius-sm);
+		background: linear-gradient(180deg, var(--surface-2), var(--surface));
+		box-shadow: inset 0 1px 0 rgba(255, 255, 255, 0.05), var(--shadow-sm);
 		position: relative;
+		overflow: hidden;
+		transition: border-color 0.2s ease, box-shadow 0.2s ease;
+	}
+	/* colour stripe down the leading edge identifies the seat colour */
+	.pl::before {
+		content: '';
+		position: absolute;
+		inset: 0 auto 0 0;
+		width: 4px;
+		background: var(--pc);
+		opacity: 0.85;
 	}
 	.pl--now {
 		border-color: var(--pc);
-		box-shadow: 0 0 0 1px var(--pc), 0 0 14px -4px var(--pc);
+		background: linear-gradient(180deg, color-mix(in srgb, var(--pc) 16%, var(--surface-2)), var(--surface));
+		box-shadow: 0 0 0 1px var(--pc), 0 6px 18px -8px var(--pc);
+	}
+	.pl-text {
+		display: flex;
+		flex-direction: column;
+		min-width: 0;
+		flex: 1;
+		line-height: 1.15;
 	}
 	.pl-name {
 		font-family: var(--font-display);
 		font-weight: 600;
-		font-size: 0.9rem;
+		font-size: 0.92rem;
+		overflow: hidden;
+		text-overflow: ellipsis;
+		white-space: nowrap;
 	}
+	.pl-sub {
+		font-size: 0.72rem;
+		font-weight: 600;
+		letter-spacing: 0.04em;
+		text-transform: uppercase;
+		color: var(--text-faint);
+	}
+	.pl--now .pl-sub { color: color-mix(in srgb, var(--pc) 70%, #fff); }
 	.pl-dot {
-		width: 10px;
-		height: 10px;
+		flex: 0 0 auto;
+		width: 12px;
+		height: 12px;
 		border-radius: 50%;
-		background: var(--pc);
-		box-shadow: 0 0 6px -1px var(--pc);
+		background: radial-gradient(circle at 35% 30%, color-mix(in srgb, var(--pc) 35%, #fff), var(--pc) 70%);
+		box-shadow: 0 0 8px -1px var(--pc);
 	}
 
 	.play-area {
@@ -811,9 +875,16 @@
 		margin: 0 auto;
 	}
 	.fs-btn {
-		display: block;
+		display: flex;
+		align-items: center;
+		justify-content: center;
+		min-height: 44px;
 		margin: 12px auto 0;
+		padding-inline: 18px;
+		border-radius: 999px;
+		touch-action: manipulation;
 	}
+	.fs-btn:active { transform: scale(0.95); }
 
 	/* Fullscreen overlay (CSS-driven; the shared module gates the native API to
 	   desktop). The board AND the dice/controls live inside so Ludo stays fully
@@ -857,8 +928,14 @@
 		border: none;
 		box-shadow: none;
 	}
+	/* the tray chrome would eat the overlay's tight height budget — keep the
+	   die's felt pad, drop the panel */
 	.play-area--fs .controls {
 		margin-top: 0;
+		padding: 0;
+		border: none;
+		background: none;
+		box-shadow: none;
 	}
 	.play-area--fs .fs-btn {
 		margin: 0;
@@ -921,13 +998,19 @@
 		grid-template-columns: repeat(15, 1fr);
 		grid-template-rows: repeat(15, 1fr);
 		gap: 0;
-		padding: 8px;
+		padding: 7px;
+		box-sizing: border-box;
 		border-radius: var(--radius);
 		/* recessed felt: lit centre deepening to the frame */
 		background:
 			radial-gradient(circle at 50% 42%, color-mix(in srgb, var(--surface) 60%, var(--bg-soft)), var(--bg-soft) 70%);
-		border: 3px solid var(--border);
-		box-shadow: var(--shadow), inset 0 2px 8px rgba(0, 0, 0, 0.35);
+		border: 3px solid color-mix(in srgb, #fff 6%, var(--border));
+		/* bevelled frame: glossy top lip, dark inner well, soft drop to the page */
+		box-shadow:
+			inset 0 1px 0 rgba(255, 255, 255, 0.1),
+			inset 0 3px 12px rgba(0, 0, 0, 0.45),
+			0 1px 0 rgba(255, 255, 255, 0.04),
+			var(--shadow-lg, var(--shadow));
 	}
 	.cell {
 		position: relative;
@@ -1058,11 +1141,26 @@
 		50% { box-shadow: 0 0 0 4px color-mix(in srgb, var(--tc) 28%, transparent), 0 3px 8px rgba(0, 0, 0, 0.52); }
 	}
 
+	/* dice tray: a raised panel under the board, die on a felt pad + status */
 	.controls {
 		display: flex;
 		align-items: center;
 		gap: 16px;
-		margin-top: 16px;
+		margin-top: 14px;
+		padding: 12px 14px 12px 12px;
+		border-radius: var(--radius);
+		border: 1px solid var(--border);
+		background: linear-gradient(180deg, var(--surface-2), var(--surface));
+		box-shadow: inset 0 1px 0 rgba(255, 255, 255, 0.06), inset 0 -4px 0 rgba(0, 0, 0, 0.18), var(--shadow-sm);
+	}
+	.dice-wrap::before {
+		content: '';
+		position: absolute;
+		inset: -10px;
+		border-radius: 18px;
+		background: radial-gradient(circle at 50% 40%, color-mix(in srgb, var(--bg) 40%, var(--surface)), var(--bg));
+		box-shadow: inset 0 2px 6px rgba(0, 0, 0, 0.5), 0 1px 0 rgba(255, 255, 255, 0.05);
+		pointer-events: none;
 	}
 	/* 3D die: a CSS cube you tap to throw. The THROW lives on .dice3d (a keyframed
 	   toss + tumble while the server's number is in flight) and the SETTLE lives on
@@ -1073,6 +1171,7 @@
 		flex: 0 0 auto;
 		width: 60px;
 		height: 60px;
+		margin: 10px;
 		perspective: 520px;
 		position: relative;
 	}
@@ -1186,9 +1285,14 @@
 	.status {
 		display: flex;
 		flex-direction: column;
-		gap: 3px;
+		gap: 4px;
+		min-width: 0;
 		font-size: 0.95rem;
+		font-family: var(--font-display);
+		font-weight: 500;
+		line-height: 1.25;
 	}
+	.status > :first-child { font-size: 1.02rem; }
 	.win { color: var(--gold); font-size: 1.05rem; }
 	/* Muted on purpose — an unresolved write is not an error, and the board it is
 	   waiting for nearly always arrives a moment later. */
@@ -1209,7 +1313,9 @@
 		50% { opacity: 0.2; }
 	}
 	.roll-log {
-		font-size: 0.82rem;
+		font-family: var(--font-body);
+		font-weight: 400;
+		font-size: 0.8rem;
 		color: var(--text-dim);
 	}
 	.you-are {
@@ -1218,8 +1324,10 @@
 		display: inline-flex;
 		align-items: center;
 		gap: 5px;
-		text-transform: capitalize;
+		font-family: var(--font-body);
+		font-weight: 400;
 	}
+	.you-color { text-transform: capitalize; }
 	.swatch {
 		width: 11px;
 		height: 11px;
@@ -1243,6 +1351,15 @@
 		.cube {
 			animation: none;
 			transition: none;
+		}
+		.sound-btn,
+		.pl,
+		.fs-btn {
+			transition: none;
+		}
+		.sound-btn:active,
+		.fs-btn:active {
+			transform: none;
 		}
 	}
 </style>

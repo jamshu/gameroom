@@ -164,47 +164,85 @@
 <style>
 	.verdict {
 		text-align: center;
+		font-family: var(--font-display);
 		font-weight: 700;
-		margin: 0 0 8px;
+		font-size: 1.05rem;
+		margin: 0 auto 10px;
+		padding: 10px 18px;
+		width: fit-content;
+		max-width: 100%;
+		box-sizing: border-box;
+		border-radius: 999px;
+		background: var(--surface);
+		box-shadow: var(--shadow-sm);
 		color: var(--text-dim);
+		animation: kid-pop 0.3s ease-out;
 	}
 	.verdict.won {
-		color: var(--accent);
+		color: #2a1a00;
+		background: linear-gradient(180deg, color-mix(in srgb, var(--gold) 80%, #fff), var(--gold));
+		box-shadow: inset 0 -4px 0 rgba(0, 0, 0, 0.15), var(--shadow-sm);
 	}
 	.spectating,
 	.bar {
 		text-align: center;
-		margin: 0 0 8px;
+		margin: 0 0 10px;
 	}
 	.watch {
 		display: flex;
 		flex-wrap: wrap;
-		gap: 6px;
+		gap: 8px;
 		justify-content: center;
-		margin: 0 0 8px;
+		margin: 0 0 10px;
 	}
 	.chip {
 		all: unset;
 		cursor: pointer;
-		padding: 4px 10px;
+		display: inline-flex;
+		align-items: center;
+		gap: 6px;
+		min-height: 40px;
+		box-sizing: border-box;
+		padding: 0 14px;
 		border-radius: 999px;
-		border: 1px solid var(--border);
-		background: var(--surface-2);
+		background: linear-gradient(180deg, var(--surface-2), var(--surface));
+		box-shadow: inset 0 -3px 0 rgba(0, 0, 0, 0.2), var(--shadow-sm);
 		color: var(--text-dim);
-		font-size: 0.85rem;
+		font-size: 0.88rem;
+		font-weight: 600;
+		transition: transform 0.1s;
+		-webkit-tap-highlight-color: transparent;
+	}
+	.chip:active {
+		transform: scale(0.95);
+	}
+	.chip:focus-visible {
+		outline: 3px solid var(--accent);
+		outline-offset: 2px;
 	}
 	.chip small {
 		opacity: 0.75;
 		font-variant-numeric: tabular-nums;
 	}
 	.chip.on {
-		border-color: var(--accent);
-		color: var(--text);
-		background: color-mix(in srgb, var(--accent) 16%, var(--surface-2));
+		color: #fff;
+		background: linear-gradient(180deg, color-mix(in srgb, var(--accent) 85%, #fff), var(--accent));
 	}
 	.concede {
 		display: flex;
 		justify-content: center;
-		margin-top: 10px;
+		margin-top: 14px;
+	}
+	.concede .btn {
+		min-height: 44px;
+		padding-inline: 22px;
+	}
+	@media (prefers-reduced-motion: reduce) {
+		.verdict {
+			animation: none;
+		}
+		.chip {
+			transition: none;
+		}
 	}
 </style>
