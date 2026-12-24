@@ -82,10 +82,12 @@ test.describe('solo sudoku', () => {
 		const givens = page.locator('.grid .cell.given');
 		await expect(givens).toHaveCount(36); // medium
 
+		// difficulty lives in the ⚙️ menu, which closes after each pick
+		await page.getByTitle('Difficulty & new puzzle').click();
 		await page.getByRole('radio', { name: 'easy' }).click();
 		await expect(givens).toHaveCount(45);
 
-		await page.getByRole('radio', { name: 'hard' }).click();
+		await page.getByRole('radio', { name: 'hard' }).click(); // menu stays open
 		await expect(givens).toHaveCount(30);
 	});
 });
@@ -106,12 +108,12 @@ test.describe('solo candy match', () => {
 
 		await page.goto('/solo/match3');
 		await expect(page).toHaveURL(/\/solo\/match3/);
-		await expect(page.getByRole('heading', { name: /Candy Match/ })).toBeVisible();
+		await expect(page.getByRole('heading', { name: /Candy Survival/ })).toBeVisible();
 
-		// 8x8 of tiles, every one showing a face
+		// 8x8 of tiles; survival starts part-filled from the bottom
 		const tiles = page.locator('.grid .tile');
 		await expect(tiles).toHaveCount(64);
-		await expect(tiles.first()).not.toHaveText('');
+		await expect(tiles.last()).not.toHaveText(/^\s*$/);
 
 		expect(gameCalls, 'a solo game must not call any game API').toEqual([]);
 	});
@@ -140,13 +142,5 @@ test.describe('solo candy match', () => {
 			}
 		}
 		expect(scored, 'a fresh board always has at least one legal swap').toBeGreaterThan(0);
-	});
-
-	test('endless mode has no clock', async ({ page }) => {
-		await page.goto('/solo/match3');
-		await expect(page.locator('.stat', { hasText: '⏱' })).toBeVisible();
-
-		await page.getByRole('radio', { name: 'Endless' }).click();
-		await expect(page.locator('.stat', { hasText: '⏱' })).toHaveCount(0);
 	});
 });

@@ -1,4 +1,5 @@
 import { test, expect } from '@playwright/test';
+import { initGame } from '../src/lib/shared/gamelogic.js';
 
 /**
  * Changing a room's game without rebuilding the room. Driven off mocked API
@@ -147,7 +148,7 @@ test('a poll held open across the switch does not revert it', async ({ page }) =
 test('play again as another game, from the final leaderboard', async ({ page }) => {
 	await mockBackend(page, {
 		r: room({ gameType: 'chess', status: 'finished', drawsTotal: 0 }),
-		state: { v: 1, voice: [], game: { type: 'chess', result: 'w' } }
+		state: { v: 1, voice: [], game: { ...initGame('chess', [100, 101], {}), result: 'w' } }
 	});
 	let sent = null;
 	await mockSwitch(page, { room: room({ gameType: 'ludo', drawsTotal: 0 }), onSend: (b) => (sent = b) });

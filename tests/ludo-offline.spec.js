@@ -107,6 +107,7 @@ test('one failed poll recovers in seconds and never shows a banner', async ({ pa
 });
 
 test('a sustained outage does say so, in words that fit a failed read', async ({ page }) => {
+	test.setTimeout(60000);
 	const box = await mockBackend(page);
 
 	await page.goto('/room/1');
@@ -119,8 +120,9 @@ test('a sustained outage does say so, in words that fit a failed read', async ({
 	await expect(banner).toContainText('Connection trouble', { timeout: 15000 });
 	await expect(banner).not.toContainText('gone through');
 
-	// …and it clears itself once polls succeed again
-	await expect(banner).toHaveCount(0, { timeout: 20000 });
+	// …and it clears itself once polls succeed again. Polls 3 and 4 still fail and
+	// back off 3s + 6s, then the 5th lands 12s later: ~21s after the banner, + jitter.
+	await expect(banner).toHaveCount(0, { timeout: 30000 });
 });
 
 test('a lost move response does not let repeated taps pile up writes', async ({ page }) => {

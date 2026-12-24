@@ -87,23 +87,117 @@ function tone(ac, { at = 0, freq, endFreq, dur, type = 'triangle', gain = 1 }) {
 	osc.stop(t0 + dur + 0.02);
 }
 
-/** Caught the thief — bright rising arpeggio (E5 → A5 → E6). */
+/* ------------------------------- guess cues --------------------------------
+   Right and wrong guesses fire constantly (thief picks, kid games, sudoku), so
+   one fixed sound wears thin fast. Each call picks a random variant from a
+   bank, never the same one twice in a row. */
+
+/** Pick from `bank`, avoiding the index played last time. */
+function shuffled(bank) {
+	let last = -1;
+	return () => {
+		let i = Math.floor(Math.random() * bank.length);
+		if (bank.length > 1 && i === last) i = (i + 1) % bank.length;
+		last = i;
+		return bank[i];
+	};
+}
+
+/** A struck bell: fundamental plus soft inharmonic partials that ring out. */
+function bell(ac, at, freq, dur = 0.6, gain = 0.8) {
+	tone(ac, { at, freq, dur, type: 'sine', gain });
+	tone(ac, { at, freq: freq * 2.76, dur: dur * 0.5, type: 'sine', gain: gain * 0.25 });
+	tone(ac, { at, freq: freq * 5.4, dur: dur * 0.25, type: 'sine', gain: gain * 0.12 });
+}
+
+const CORRECT = [
+	// rising arpeggio (E5 → A5 → E6) — the original
+	(ac) => {
+		tone(ac, { at: 0.0, freq: 659.25, dur: 0.14 });
+		tone(ac, { at: 0.1, freq: 880.0, dur: 0.14 });
+		tone(ac, { at: 0.2, freq: 1318.5, dur: 0.3, gain: 0.9 });
+	},
+	// two-bell ding-dong up (G5 → C6)
+	(ac) => {
+		bell(ac, 0, 783.99, 0.5);
+		bell(ac, 0.14, 1046.5, 0.7);
+	},
+	// sparkle: quick pentatonic run up to a held top note
+	(ac) => {
+		[1046.5, 1174.7, 1318.5, 1568.0].forEach((f, i) => tone(ac, { at: i * 0.05, freq: f, dur: 0.12, type: 'sine', gain: 0.6 }));
+		bell(ac, 0.22, 2093.0, 0.5, 0.5);
+	},
+	// major triad strummed (C5 E5 G5 C6)
+	(ac) => {
+		[523.25, 659.25, 783.99, 1046.5].forEach((f, i) => tone(ac, { at: i * 0.035, freq: f, dur: 0.45, gain: 0.55 }));
+	},
+	// marimba hop (A5 → E6), short and woody
+	(ac) => {
+		tone(ac, { at: 0, freq: 880, dur: 0.12, type: 'sine', gain: 0.9 });
+		tone(ac, { at: 0, freq: 3520, dur: 0.04, type: 'sine', gain: 0.2 });
+		tone(ac, { at: 0.1, freq: 1318.5, dur: 0.18, type: 'sine', gain: 0.9 });
+		tone(ac, { at: 0.1, freq: 5274, dur: 0.05, type: 'sine', gain: 0.18 });
+	},
+	// level-up sweep into a chime
+	(ac) => {
+		tone(ac, { at: 0, freq: 523.25, endFreq: 1046.5, dur: 0.18, type: 'triangle', gain: 0.5 });
+		bell(ac, 0.16, 1318.5, 0.6, 0.7);
+	},
+	// three soft bells, wind-chime style (E6 B5 G6)
+	(ac) => {
+		bell(ac, 0, 1318.5, 0.5, 0.5);
+		bell(ac, 0.09, 987.77, 0.5, 0.5);
+		bell(ac, 0.2, 1568.0, 0.8, 0.6);
+	},
+	// "ta-da" — two quick notes and a long fifth
+	(ac) => {
+		tone(ac, { at: 0, freq: 783.99, dur: 0.09, gain: 0.7 });
+		tone(ac, { at: 0.09, freq: 783.99, dur: 0.09, gain: 0.7 });
+		tone(ac, { at: 0.2, freq: 1174.7, dur: 0.42, gain: 0.75 });
+		tone(ac, { at: 0.2, freq: 1568.0, dur: 0.42, type: 'sine', gain: 0.35 });
+	}
+];
+
+const WRONG = [
+	// low descending buzz — the original
+	(ac) => {
+		tone(ac, { freq: 220, endFreq: 155, dur: 0.4, type: 'sawtooth', gain: 0.55 });
+		tone(ac, { at: 0.06, freq: 146.83, endFreq: 110, dur: 0.36, type: 'square', gain: 0.3 });
+	},
+	// "uh-oh" — two falling notes
+	(ac) => {
+		tone(ac, { at: 0, freq: 392, dur: 0.16, type: 'triangle', gain: 0.7 });
+		tone(ac, { at: 0.18, freq: 293.66, endFreq: 261.63, dur: 0.3, type: 'triangle', gain: 0.7 });
+	},
+	// sad trombone-ish slide down
+	(ac) => {
+		tone(ac, { freq: 311.13, endFreq: 196, dur: 0.5, type: 'sawtooth', gain: 0.35 });
+		tone(ac, { freq: 155.56, endFreq: 98, dur: 0.5, type: 'triangle', gain: 0.4 });
+	},
+	// dull double thud
+	(ac) => {
+		tone(ac, { at: 0, freq: 180, endFreq: 120, dur: 0.14, type: 'square', gain: 0.4 });
+		tone(ac, { at: 0.16, freq: 150, endFreq: 90, dur: 0.22, type: 'square', gain: 0.4 });
+	}
+];
+
+const nextCorrect = shuffled(CORRECT);
+const nextWrong = shuffled(WRONG);
+
+/** Right guess — a random happy chime from the bank. */
 export function playCorrect() {
 	if (isMuted()) return;
 	const ac = audio();
 	if (!ac) return;
-	tone(ac, { at: 0.0, freq: 659.25, dur: 0.14 });
-	tone(ac, { at: 0.1, freq: 880.0, dur: 0.14 });
-	tone(ac, { at: 0.2, freq: 1318.5, dur: 0.3, gain: 0.9 });
+	nextCorrect()(ac);
 }
 
-/** Wrong guess — low descending buzz. */
+/** Wrong guess — a random gentle "nope" from the bank. */
 export function playWrong() {
 	if (isMuted()) return;
 	const ac = audio();
 	if (!ac) return;
-	tone(ac, { freq: 220, endFreq: 155, dur: 0.4, type: 'sawtooth', gain: 0.55 });
-	tone(ac, { at: 0.06, freq: 146.83, endFreq: 110, dur: 0.36, type: 'square', gain: 0.3 });
+	nextWrong()(ac);
 }
 
 /**
@@ -225,12 +319,26 @@ export function playCarromFoul() {
  * lobby while people are chatting, so it wants to read as a nudge, not an alert.
  * Quieter than the game cues for the same reason.
  */
+const WAVE = [
+	(ac) => {
+		tone(ac, { at: 0.0, freq: 880.0, dur: 0.12, type: 'sine', gain: 0.55 });
+		tone(ac, { at: 0.11, freq: 1174.7, dur: 0.22, type: 'sine', gain: 0.5 });
+	},
+	(ac) => {
+		bell(ac, 0, 1174.7, 0.35, 0.45);
+		bell(ac, 0.12, 1568.0, 0.45, 0.4);
+	},
+	(ac) => {
+		[987.77, 1318.5, 987.77].forEach((f, i) => tone(ac, { at: i * 0.09, freq: f, dur: 0.12, type: 'sine', gain: 0.45 }));
+	}
+];
+const nextWave = shuffled(WAVE);
+
 export function playWave() {
 	if (isMuted()) return;
 	const ac = audio();
 	if (!ac) return;
-	tone(ac, { at: 0.0, freq: 880.0, dur: 0.12, type: 'sine', gain: 0.55 });
-	tone(ac, { at: 0.11, freq: 1174.7, dur: 0.22, type: 'sine', gain: 0.5 });
+	nextWave()(ac);
 }
 
 /* --------------------------------- ring ----------------------------------- */
