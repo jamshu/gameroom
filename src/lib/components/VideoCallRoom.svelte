@@ -175,9 +175,20 @@
 		clearTimeout(chromeTimer);
 		chromeTimer = setTimeout(() => (chrome = false), 4000);
 	}
-	function toggleChrome() {
-		chrome = !chrome;
-		if (chrome) armChrome();
+	// pointerdown (capture), not click: iOS Safari fires no click for a tap on a
+	// plain div or a <video>, which left hidden controls unreachable — and with
+	// them the only way out of fullscreen. Any touch anywhere brings them back.
+	let wokeAt = 0;
+	function wakeChrome() {
+		if (!fs.isFs) return;
+		if (!chrome) wokeAt = Date.now();
+		chrome = true;
+		armChrome();
+	}
+	// A tap on the bare video (not the one that just revealed them) hides them.
+	function hideChromeOnTap(e) {
+		if (!fs.isFs || Date.now() - wokeAt < 400 || e.target.closest('button')) return;
+		chrome = false;
 	}
 	$effect(() => {
 		if (fs.isFs) {
@@ -253,6 +264,7 @@
 		class:vc-stage--hide={fs.isFs && !chrome}
 		bind:this={stageEl}
 		use:portal={fs.isFs}
+		onpointerdowncapture={wakeChrome}
 	>
 		{#if fs.isFs}
 			<div class="fs-top">
@@ -263,7 +275,7 @@
 		     never reach the controls below no matter how many rows they wrap into.
 		     In fullscreen a tap on the video shows/hides the controls, like a phone call. -->
 		<!-- svelte-ignore a11y_click_events_have_key_events, a11y_no_static_element_interactions -->
-		<div class="vc-frame" onclick={(e) => fs.isFs && e.target.closest('.tile--self') == null && toggleChrome()}>
+		<div class="vc-frame" onclick={hideChromeOnTap}>
 			<div class="vc-grid" style="--cols:{cols}" data-n={gridCount}>
 				<!-- self docks in as the first grid tile (always floats in fullscreen) -->
 				{#if selfInGrid}
