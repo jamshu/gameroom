@@ -220,3 +220,16 @@ test('a pinball race shows the table and names the top score once everyone is ou
 	box.v++;
 	await expect(page.getByText('🎉 Bee wins!')).toBeVisible({ timeout: 10000 });
 });
+
+test('a brick breaker race shows the field and names the top score once everyone is out', async ({ page }) => {
+	const game = initGame('bricks', [100, 101], {});
+	const box = await mockRoom(page, 'bricks', game);
+	await page.goto('/room/1');
+	await expect(page.getByText('Highest score after 3 lives wins!')).toBeVisible();
+	await expect(page.locator('canvas')).toBeVisible();
+	raceReport(box.game, 101, 900, true);
+	raceReport(box.game, 100, 1500, true);
+	box.v++;
+	await expect(page.getByText('🎉 You win!')).toBeVisible({ timeout: 10000 });
+	await expect(page.getByText('Bee · 🧱 900 ✋')).toBeVisible();
+});

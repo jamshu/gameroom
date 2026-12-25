@@ -171,3 +171,12 @@ test('solo pinball launches a ball offline', async ({ page }) => {
 	await page.keyboard.up(' ');
 	await expect(page.getByText('Hold, then let go to launch')).toBeHidden(); // ball in play
 });
+
+test('solo brick breaker serves a ball offline', async ({ page }) => {
+	await page.route('**/api/**', (route) => route.abort());
+	await page.goto('/solo/bricks');
+	await expect(page).toHaveURL(/\/solo\/bricks/);
+	await expect(page.getByText('Slide to move · tap to serve')).toBeVisible();
+	await page.keyboard.press(' ');
+	await expect(page.getByText('Slide to move · tap to serve')).toBeHidden(); // ball in play
+});

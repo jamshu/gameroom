@@ -17,6 +17,7 @@ export const GAMES = [
 	{ id: 'match3', label: 'Candy Match', emoji: '🍬', needs: '2 to 6 players' },
 	// Race to sort coloured birds between tubes — everyone their own board, one
 	// shared deal. See src/lib/shared/birdsort.js.
+	{ id: 'bricks', label: 'Brick Breaker', emoji: '🧱', kids: true, blurb: 'Bounce and smash' },
 	{ id: 'birdsort', label: 'Bird Sort', emoji: '🐦', needs: '2 to 6 players' },
 	// Card game: turn-based, hidden dealer hole card, one shuffled deck dealt at start.
 	{ id: 'blackjack', label: 'Blackjack', emoji: '🎰', needs: '1 to 6 players' },
@@ -27,7 +28,8 @@ export const GAMES = [
 	{ id: 'pattern', label: 'Pattern Repeat', emoji: '🎵', needs: '2 to 6 players' },
 	{ id: 'balloons', label: 'Balloon Pop', emoji: '🎈', needs: '2 to 6 players' },
 	{ id: 'stars', label: 'Star Catcher', emoji: '🌟', needs: '2 to 6 players' },
-	{ id: 'pinball', label: 'Pinball', emoji: '💫', needs: '2 to 6 players' }
+	{ id: 'pinball', label: 'Pinball', emoji: '💫', needs: '2 to 6 players' },
+	{ id: 'bricks', label: 'Brick Breaker', emoji: '🧱', needs: '2 to 6 players' }
 ];
 
 export const GAME_TYPES = GAMES.map((g) => g.id);
@@ -49,7 +51,8 @@ export const COVERS = {
 	pattern: ['#a3e635', '#0d9488'],
 	balloons: ['#38bdf8', '#f472b6'],
 	stars: ['#312e81', '#f59e0b'],
-	pinball: ['#a259ff', '#120a2e']
+	pinball: ['#a259ff', '#120a2e'],
+	bricks: ['#ff7a59', '#3b1d8f']
 };
 
 /**
@@ -99,7 +102,7 @@ export function playerCapacity(gameType, maxPlayers) {
 	if (gameType === 'blackjack') return 6;
 	if (gameType === 'memory') return 4;
 	if (gameType === 'tictactoe') return 2;
-	if (['colorsort', 'pattern', 'balloons', 'stars', 'pinball'].includes(gameType)) return 6;
+	if (['colorsort', 'pattern', 'balloons', 'stars', 'pinball', 'bricks'].includes(gameType)) return 6;
 	return maxPlayers || 10;
 }
 

@@ -655,7 +655,7 @@ export function winnerUids(game) {
 /** Per-round scores for finishRoom: pairs found, tune level, else 1 for the winner. */
 export function kidsScores(game) {
 	if (game.type === 'memory') return { ...game.scores };
-	if (['pattern', 'stars', 'pinball'].includes(game.type)) return { ...game.progress };
+	if (['pattern', 'stars', 'pinball', 'bricks'].includes(game.type)) return { ...game.progress };
 	return Object.fromEntries(game.players.map((u) => [u, game.result === u ? 1 : 0]));
 }
 

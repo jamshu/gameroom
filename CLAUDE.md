@@ -19,3 +19,5 @@ Balloon Pop / Star Catcher (`/solo/balloons`, `/solo/stars`) are canvas games
 colorsort, stars best-of like pattern).
 Pinball (`Pinball.svelte`, physics in `shared/pinball.js` + check) is solo and a
 best-of room race on the same KidRaceBoard plumbing.
+Brick Breaker (`BrickBreaker.svelte`, physics in `shared/bricks.js` + check) is a kid
+solo game and a best-of race the same way (seeded capsule drops).

@@ -188,13 +188,14 @@ export const PATTERN_MAX = 30;
 export const BALLOON_GOAL = 15; // pops to win a Balloon Pop race (and finish solo)
 export const STARS_MAX = 500; // sanity cap on a reported Star Catcher score
 export const PINBALL_MAX = 99_999_999; // likewise for pinball
+export const BRICKS_MAX = 99_999_999;
 
 // (pinball isn't a kid game, but its race is the same best-of shape)
-export const KID_RACES = ['colorsort', 'pattern', 'balloons', 'stars', 'pinball'];
+export const KID_RACES = ['colorsort', 'pattern', 'balloons', 'stars', 'pinball', 'bricks'];
 /** "First to the goal wins" races, and their goal. */
 export const FIRST_TO = { colorsort: SORT_ROUNDS, balloons: BALLOON_GOAL };
 /** "Highest score once everyone is out" races, and their score cap. */
-const BEST_OF = { pattern: PATTERN_MAX, stars: STARS_MAX, pinball: PINBALL_MAX };
+const BEST_OF = { pattern: PATTERN_MAX, stars: STARS_MAX, pinball: PINBALL_MAX, bricks: BRICKS_MAX };
 
 const racer = (game, uid) => {
 	if (game.result) throw httpError(409, 'The race is over');
