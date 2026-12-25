@@ -1,19 +1,33 @@
 <script>
-	// Room race for Color Sort and Pattern Repeat: everyone plays the same rounds
-	// (from game.seed) on their own screen; progress goes to colorsort/step or
-	// pattern/step and comes back to everyone as game.progress. Rules in shared/kids.js.
+	// Room race for the kid games: everyone plays the same rounds (from game.seed)
+	// on their own screen; progress goes to <type>/step and comes back to everyone
+	// as game.progress. First-to races (colour sort, balloons) end when someone
+	// reaches the goal; best-of races (pattern, stars) when everyone is out.
+	// Rules in shared/kids.js.
 	import ColorSort from './ColorSort.svelte';
 	import PatternRepeat from './PatternRepeat.svelte';
-	import { sortRounds, patternTune, raceWinners, SORT_ROUNDS } from '$lib/shared/kids.js';
+	import BalloonPop from './BalloonPop.svelte';
+	import StarCatcher from './StarCatcher.svelte';
+	import { sortRounds, patternTune, raceWinners, FIRST_TO } from '$lib/shared/kids.js';
+	import { makeRng } from '$lib/shared/rng.js';
 
 	let { store, game, members, myUid } = $props();
 
-	const sort = $derived(game.type === 'colorsort');
+	const type = $derived(game.type);
+	const sort = $derived(type === 'colorsort');
+	const goal = $derived(FIRST_TO[type]); // undefined for best-of races
+	const SAY = {
+		colorsort: 'First to sort them all wins!',
+		pattern: 'Longest tune wins!',
+		balloons: `First to pop ${FIRST_TO.balloons} wins!`,
+		stars: 'Most stars in a minute wins!'
+	};
+	const seeded = (kind) => makeRng(`${kind}-${game.seed}`);
 	const me = (uid) => Number(uid) === Number(myUid);
 	const nameOf = (uid) => (me(uid) ? 'You' : members?.find((m) => Number(m.uid) === Number(uid))?.name || `Player ${uid}`);
 	const winners = $derived(raceWinners(game));
 	const rounds = $derived(sort ? sortRounds(game.seed) : null);
-	const tune = $derived(sort ? null : patternTune(game.seed));
+	const tune = $derived(type === 'pattern' ? patternTune(game.seed) : null);
 	const playing = $derived(game.players.some(me));
 
 	const send = (path, body) => store.post(path, body).catch((e) => console.error(e));
@@ -24,7 +38,7 @@
 		{#each game.players as uid (uid)}
 			<span class="kid-pill" class:on={winners.some((w) => Number(w) === Number(uid))}>
 				{nameOf(uid)} ·
-				{#if sort}{game.progress[uid] || 0}/{SORT_ROUNDS}{:else}Lv {game.progress[uid] || 0}{game.out?.[uid] ? ' ✋' : ''}{/if}
+				{#if goal}{game.progress[uid] || 0}/{goal}{:else}{type === 'stars' ? '⭐' : 'Lv'} {game.progress[uid] || 0}{game.out?.[uid] ? ' ✋' : ''}{/if}
 			</span>
 		{/each}
 	</div>
@@ -35,14 +49,18 @@
 			{winners.length === 1 && !winners.some(me) ? 'wins' : 'win'}!
 		</p>
 	{:else}
-		<p class="muted say-sm">{sort ? 'First to sort them all wins!' : 'Longest tune wins!'}</p>
+		<p class="muted say-sm">{SAY[type]}</p>
 	{/if}
 
-	{#if playing && !(game.result && sort)}
+	{#if playing && !(game.result && goal)}
 		{#if sort}
 			<ColorSort {rounds} locked={!!game.result} onprogress={(n) => send('colorsort/step', { n })} />
-		{:else if !game.result}
+		{:else if type === 'balloons'}
+			<BalloonPop race rng={seeded('balloons')} onprogress={(n) => send('balloons/step', { n })} />
+		{:else if !game.result && type === 'pattern'}
 			<PatternRepeat {tune} onlevel={(level, out) => send('pattern/step', { level, out })} />
+		{:else if !game.result && type === 'stars'}
+			<StarCatcher race rng={seeded('stars')} onscore={(score, out) => send('stars/step', { score, out })} />
 		{/if}
 	{/if}
 </div>

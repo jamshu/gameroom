@@ -4,7 +4,7 @@ import { makeRng } from './rng.js';
 import {
 	dealMemory, tttResult, tttBotMove, sortRound, extendPattern, patternStep, PADS,
 	initTttRoom, tttPlay, initMemoryRoom, memoryFlip, memoryWinners, memoryView,
-	initRaceRoom, sortRounds, patternTune, colorsortStep, patternReport, raceWinners, SORT_ROUNDS, PATTERN_MAX
+	initRaceRoom, sortRounds, patternTune, raceStep, raceReport, raceWinners, SORT_ROUNDS, PATTERN_MAX, BALLOON_GOAL, STARS_MAX
 } from './kids.js';
 
 // memory: pairs, deterministic
@@ -110,15 +110,15 @@ import {
 	assert.deepEqual(sortRounds('s'), sortRounds('s'), 'shared rounds');
 	assert.equal(sortRounds('s').length, SORT_ROUNDS);
 	const g = initRaceRoom('colorsort', [1, 2], 's');
-	colorsortStep(g, 2, 3);
-	colorsortStep(g, 2, 1); // a late, lower report doesn't go backwards
+	raceStep(g, 2, 3);
+	raceStep(g, 2, 1); // a late, lower report doesn't go backwards
 	assert.equal(g.progress[2], 3);
-	assert.throws(() => colorsortStep(g, 9, 1), /Not a player/);
-	assert.throws(() => colorsortStep(g, 1, 11), /Bad round/);
-	colorsortStep(g, 1, SORT_ROUNDS);
+	assert.throws(() => raceStep(g, 9, 1), /Not a player/);
+	assert.throws(() => raceStep(g, 1, 11), /Bad round/);
+	raceStep(g, 1, SORT_ROUNDS);
 	assert.equal(g.result, 1);
 	assert.deepEqual(raceWinners(g), [1]);
-	assert.throws(() => colorsortStep(g, 2, 4), /race is over/);
+	assert.throws(() => raceStep(g, 2, 4), /race is over/);
 }
 
 // pattern race: ends when everyone is out, top level wins, ties share
@@ -126,16 +126,38 @@ import {
 	assert.deepEqual(patternTune('t'), patternTune('t'));
 	assert.equal(patternTune('t').length, PATTERN_MAX);
 	const g = initRaceRoom('pattern', [1, 2, 3], 't');
-	patternReport(g, 1, 4, false);
-	patternReport(g, 1, 4, true);
-	assert.throws(() => patternReport(g, 1, 5, false), /already out/);
-	patternReport(g, 2, 2, true);
+	raceReport(g, 1, 4, false);
+	raceReport(g, 1, 4, true);
+	assert.throws(() => raceReport(g, 1, 5, false), /already out/);
+	raceReport(g, 2, 2, true);
 	assert.equal(g.result, null);
 	assert.deepEqual(raceWinners(g), []);
-	patternReport(g, 3, 4, true);
+	raceReport(g, 3, 4, true);
 	assert.equal(g.result, 'done');
 	assert.deepEqual(raceWinners(g), [1, 3]);
 	assert.throws(() => initRaceRoom('pattern', [1]), /2 to 6/);
+}
+
+// balloon race: first to BALLOON_GOAL pops wins
+{
+	const g = initRaceRoom('balloons', [1, 2], 'b');
+	assert.equal(g.out, undefined);
+	raceStep(g, 1, 7);
+	assert.throws(() => raceStep(g, 2, BALLOON_GOAL + 1), /Bad round/);
+	raceStep(g, 2, BALLOON_GOAL);
+	assert.deepEqual(raceWinners(g), [2]);
+}
+
+// star race: each reports their score when their minute ends; highest wins
+{
+	const g = initRaceRoom('stars', [1, 2], 's');
+	raceReport(g, 1, 12, false); // a mid-round update
+	raceReport(g, 1, 20, true);
+	assert.throws(() => raceReport(g, 2, STARS_MAX + 1, true), /Bad level/);
+	assert.equal(g.result, null);
+	raceReport(g, 2, 31, true);
+	assert.equal(g.result, 'done');
+	assert.deepEqual(raceWinners(g), [2]);
 }
 
 console.log('kids-check: all assertions passed');

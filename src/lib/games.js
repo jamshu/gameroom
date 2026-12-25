@@ -24,7 +24,9 @@ export const GAMES = [
 	{ id: 'memory', label: 'Memory Match', emoji: '🧠', needs: '2 to 4 players' },
 	{ id: 'tictactoe', label: 'Tic-Tac-Toe', emoji: '⭕', needs: 'exactly 2 players' },
 	{ id: 'colorsort', label: 'Color Sort', emoji: '🎨', needs: '2 to 6 players' },
-	{ id: 'pattern', label: 'Pattern Repeat', emoji: '🎵', needs: '2 to 6 players' }
+	{ id: 'pattern', label: 'Pattern Repeat', emoji: '🎵', needs: '2 to 6 players' },
+	{ id: 'balloons', label: 'Balloon Pop', emoji: '🎈', needs: '2 to 6 players' },
+	{ id: 'stars', label: 'Star Catcher', emoji: '🌟', needs: '2 to 6 players' }
 ];
 
 export const GAME_TYPES = GAMES.map((g) => g.id);
@@ -94,7 +96,7 @@ export function playerCapacity(gameType, maxPlayers) {
 	if (gameType === 'blackjack') return 6;
 	if (gameType === 'memory') return 4;
 	if (gameType === 'tictactoe') return 2;
-	if (gameType === 'colorsort' || gameType === 'pattern') return 6;
+	if (['colorsort', 'pattern', 'balloons', 'stars'].includes(gameType)) return 6;
 	return maxPlayers || 10;
 }
 

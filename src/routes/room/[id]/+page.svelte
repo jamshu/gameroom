@@ -732,7 +732,7 @@
 						<TttRoomBoard {store} game={$store.game} {members} {myUid} />
 					{:else if $store.game?.type === 'memory'}
 						<MemoryRoomBoard {store} game={$store.game} {members} {myUid} />
-					{:else if $store.game?.type === 'colorsort' || $store.game?.type === 'pattern'}
+					{:else if ['colorsort', 'pattern', 'balloons', 'stars'].includes($store.game?.type)}
 						<KidRaceBoard {store} game={$store.game} {members} {myUid} />
 					{:else if $store.game}
 						<!-- a retired game type (e.g. old Hide & Fire rooms) -->

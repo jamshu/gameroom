@@ -1,6 +1,6 @@
 import { test, expect } from '@playwright/test';
 import { initGame, stateView, applySudokuFill } from '../src/lib/shared/gamelogic.js';
-import { colorsortStep } from '../src/lib/shared/kids.js';
+import { raceStep, raceReport } from '../src/lib/shared/kids.js';
 
 /**
  * The multiplayer race games, driven through the room page.
@@ -168,7 +168,7 @@ test('a colour-sort race plays the shared rounds and reports each one', async ({
 	await page.route('**/api/rooms/*/colorsort/step', async (x) => {
 		const { n } = x.request().postDataJSON();
 		sent.push(n);
-		colorsortStep(box.game, ME.uid, n);
+		raceStep(box.game, ME.uid, n);
 		box.v++;
 		await x.fulfill({ json: { ok: true, state: stateView({ v: box.v, wins: {}, voice: [], game: box.game }, ME.uid) } });
 	});
@@ -182,4 +182,29 @@ test('a colour-sort race plays the shared rounds and reports each one', async ({
 	}
 	expect(sent).toEqual([1, 2, 3, 4, 5, 6, 7, 8, 9, 10]);
 	await expect(page.getByText('🎉 You win!')).toBeVisible();
+});
+
+test('a balloon race shows rivals and the shared colour call', async ({ page }) => {
+	const game = initGame('balloons', [100, 101], {});
+	game.progress[101] = 4;
+	await mockRoom(page, 'balloons', game);
+	await page.goto('/room/1');
+	await expect(page.getByText('Bee · 4/15')).toBeVisible();
+	await expect(page.getByText('First to pop 15 wins!')).toBeVisible();
+	await expect(page.getByText(/Pop the .* balloons!/)).toBeVisible();
+	await expect(page.locator('canvas')).toBeVisible();
+});
+
+test('a star race plays, then names the top score once everyone is out', async ({ page }) => {
+	const game = initGame('stars', [100, 101], {});
+	const box = await mockRoom(page, 'stars', game);
+	await page.goto('/room/1');
+	await expect(page.getByText('Most stars in a minute wins!')).toBeVisible();
+	await expect(page.locator('canvas')).toBeVisible();
+
+	raceReport(box.game, 101, 9, true);
+	raceReport(box.game, 100, 14, true);
+	box.v++;
+	await expect(page.getByText('🎉 You win!')).toBeVisible({ timeout: 10000 });
+	await expect(page.getByText('Bee · ⭐ 9 ✋')).toBeVisible();
 });

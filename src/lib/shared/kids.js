@@ -177,7 +177,7 @@ export function memoryView(game) {
 }
 
 /* ------------------------------- race modes -------------------------------
-   Color Sort and Pattern Repeat race: everyone plays the same rounds from one
+   Color Sort, Pattern Repeat, Balloon Pop and Star Catcher race: everyone plays the same rounds from one
    shared seed on their own screen and reports progress. Several players write
    at once, so the route re-applies each report to the freshest state (see
    server/kids-route.js). Progress is client-reported — ponytail: trusted, it's
@@ -185,6 +185,14 @@ export function memoryView(game) {
 
 export const SORT_ROUNDS = 10;
 export const PATTERN_MAX = 30;
+export const BALLOON_GOAL = 15; // pops to win a Balloon Pop race (and finish solo)
+export const STARS_MAX = 500; // sanity cap on a reported Star Catcher score
+
+export const KID_RACES = ['colorsort', 'pattern', 'balloons', 'stars'];
+/** "First to the goal wins" races, and their goal. */
+export const FIRST_TO = { colorsort: SORT_ROUNDS, balloons: BALLOON_GOAL };
+/** "Highest score once everyone is out" races, and their score cap. */
+const BEST_OF = { pattern: PATTERN_MAX, stars: STARS_MAX };
 
 const racer = (game, uid) => {
 	if (game.result) throw httpError(409, 'The race is over');
@@ -210,33 +218,37 @@ export function patternTune(seed) {
 export function initRaceRoom(type, players, seed = Math.random()) {
 	if (players.length < 2 || players.length > 6) throw httpError(400, 'Races need 2 to 6 players');
 	const progress = Object.fromEntries(players.map((u) => [u, 0]));
-	if (type === 'colorsort') return { type, players: [...players], seed: String(seed), progress, result: null };
+	if (FIRST_TO[type]) return { type, players: [...players], seed: String(seed), progress, result: null };
 	return { type, players: [...players], seed: String(seed), progress, out: {}, result: null };
 }
 
-/** Colour sort: rounds cleared so far. First to SORT_ROUNDS wins outright. */
-export function colorsortStep(game, uid, n) {
+/** First-to races (colour sort rounds, balloons popped): progress so far.
+ *  Reaching the goal wins outright. */
+export function raceStep(game, uid, n) {
 	racer(game, uid);
-	if (!Number.isInteger(n) || n < 0 || n > SORT_ROUNDS) throw httpError(400, 'Bad round');
+	const goal = FIRST_TO[game.type];
+	if (!Number.isInteger(n) || n < 0 || n > goal) throw httpError(400, 'Bad round');
 	game.progress[uid] = Math.max(game.progress[uid] || 0, n);
-	if (game.progress[uid] === SORT_ROUNDS) game.result = uid;
+	if (game.progress[uid] === goal) game.result = uid;
 }
 
 /**
- * Pattern: `level` = longest tune repeated so far; `out` = this player missed
- * (or hit the cap). Ends when everyone is out; highest level wins, ties share.
+ * Best-of races. Pattern: `level` = longest tune repeated, `out` = missed (or
+ * hit the cap). Stars: `level` = stars caught, `out` = their minute is up.
+ * Ends when everyone is out; highest wins, ties share.
  */
-export function patternReport(game, uid, level, out) {
+export function raceReport(game, uid, level, out) {
 	racer(game, uid);
 	if (game.out[uid]) throw httpError(409, 'You are already out');
-	if (!Number.isInteger(level) || level < 0 || level > PATTERN_MAX) throw httpError(400, 'Bad level');
+	const cap = BEST_OF[game.type];
+	if (!Number.isInteger(level) || level < 0 || level > cap) throw httpError(400, 'Bad level');
 	game.progress[uid] = Math.max(game.progress[uid] || 0, level);
-	if (out || level === PATTERN_MAX) game.out[uid] = true;
+	if (out || level === cap) game.out[uid] = true;
 	if (game.players.every((u) => game.out[u])) game.result = 'done';
 }
 
 export function raceWinners(game) {
-	if (game.type === 'colorsort') return game.result ? [game.result] : [];
+	if (FIRST_TO[game.type]) return game.result ? [game.result] : [];
 	if (game.result !== 'done') return [];
 	const top = Math.max(...game.players.map((u) => game.progress[u] || 0));
 	return game.players.filter((u) => (game.progress[u] || 0) === top);
