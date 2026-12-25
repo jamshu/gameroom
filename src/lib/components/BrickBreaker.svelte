@@ -1,22 +1,33 @@
 <script>
 	// Brick Breaker — bounce the ball off the paddle, smash the jelly bricks,
-	// catch the capsules they drop (↔ wide paddle, ✦ multi-ball, ♥ extra life).
+	// catch the capsules they drop (wide paddle, multi-ball, fireball, slow-mo,
+	// magnet, laser, extra life). Steel won't break; bombs blast their neighbours.
 	// Physics in shared/bricks.js on a fixed field the canvas scales to fit.
 	// Solo page and room race (KidRaceBoard): a shared-seed `rng` gives everyone
 	// the same drops; `onscore(score, out)` fires on each lost ball and level.
 	import { onMount, untrack } from 'svelte';
-	import { newGame, step, W, H, BALL_R, PAD_Y, PAD_H } from '$lib/shared/bricks.js';
+	import { newGame, step, W, H, BALL_R, PAD_Y, PAD_H, TIMED } from '$lib/shared/bricks.js';
 	import { canvasLoop } from '$lib/canvasloop.js';
 	import { getBest, recordBest } from '$lib/solo-bests.js';
-	import { playNote, playCorrect, playWrong, playMove, playCarromHit, playCarromFlick, arm } from '$lib/sound.js';
+	import { playNote, playCorrect, playWrong, playMove, playCarromHit, playCarromWall, playCarromFlick, playCapture, arm } from '$lib/sound.js';
 
 	let { rng = Math.random, race = false, onscore } = $props();
 	const rand = untrack(() => rng);
 	const isRace = untrack(() => race);
 	const TAU = Math.PI * 2;
 	const ROWS = ['#ff4d6d', '#ff8c42', '#ffd23f', '#3ddc97', '#3ec8ff', '#7b6cff', '#ff6bd6', '#52e0c4'];
+	const NAMES = ['Rainbow', 'Pyramid', 'Space Bug', 'Heart', 'Checkers', 'Fortress', 'Smiley', 'Minefield', 'Gem', 'Twin Towers', 'Waves', 'The Castle'];
 	const TUNE = [1046.5, 880, 783.99, 659.25, 587.33, 523.25, 440, 392];
-	const CAPS = { wide: ['↔', '#3ec8ff'], multi: ['✦', '#ff6bd6'], life: ['♥', '#ff4d6d'] };
+	// capsule icon, colour, and what pops up when you catch it
+	const CAPS = {
+		wide: ['↔', '#3ec8ff', 'WIDE!'],
+		multi: ['✦', '#ff6bd6', 'MULTI-BALL!'],
+		fire: ['🔥', '#ff7a1a', 'FIREBALL!'],
+		slow: ['🐢', '#5ad1a4', 'SLOW-MO'],
+		magnet: ['🧲', '#a259ff', 'MAGNET!'],
+		laser: ['⚡', '#ffd23f', 'LASERS!'],
+		life: ['♥', '#ff4d6d', '+1 ♥']
+	};
 
 	let canvas = $state(null);
 	let score = $state(0);
@@ -99,6 +110,20 @@
 				playCarromHit(0.6);
 				shatter(ev.x, ev.y, '#dfe6f0', 5);
 				break;
+			case 'boom':
+				playCapture();
+				shake = Math.max(shake, 0.22);
+				shatter(ev.x, ev.y, '#ffb703', 26);
+				shatter(ev.x, ev.y, '#fb5607', 16);
+				pop(`+${ev.pts}`, ev.x, ev.y, '#ffd23f');
+				break;
+			case 'steel':
+				playCarromWall(0.5);
+				shatter(ev.x, ev.y, '#e8eef7', 3);
+				break;
+			case 'zap':
+				playNote(1568, 0.05);
+				break;
 			case 'paddle':
 				playMove();
 				break;
@@ -107,7 +132,7 @@
 				break;
 			case 'catch':
 				playCorrect();
-				pop({ wide: 'WIDE!', multi: 'MULTI!', life: '+1 ♥' }[ev.kind], g.pad.x, PAD_Y - 24, CAPS[ev.kind][1]);
+				pop(CAPS[ev.kind][2], g.pad.x, PAD_Y - 24, CAPS[ev.kind][1]);
 				break;
 			case 'lose':
 				playWrong();
@@ -126,13 +151,63 @@
 
 	/* ---- drawing ---------------------------------------------------------- */
 
+	function drawSteel(ctx, k) {
+		const gr = ctx.createLinearGradient(k.x, k.y, k.x + k.w, k.y + k.h);
+		gr.addColorStop(0, '#dfe6ee');
+		gr.addColorStop(0.5, '#8793a4');
+		gr.addColorStop(1, '#4c5566');
+		ctx.fillStyle = gr;
+		ctx.beginPath();
+		ctx.roundRect(k.x, k.y, k.w, k.h, 4);
+		ctx.fill();
+		ctx.strokeStyle = 'rgba(20,25,35,.6)';
+		ctx.lineWidth = 1.5;
+		ctx.stroke();
+		ctx.fillStyle = 'rgba(30,35,45,.55)';
+		for (const [dx, dy] of [[5, 5], [k.w - 5, 5], [5, k.h - 5], [k.w - 5, k.h - 5]]) {
+			ctx.beginPath();
+			ctx.arc(k.x + dx, k.y + dy, 1.8, 0, TAU);
+			ctx.fill();
+		}
+	}
+
+	function drawBomb(ctx, k, t) {
+		const cx = k.x + k.w / 2;
+		const cy = k.y + k.h / 2;
+		const pulse = 0.5 + 0.5 * Math.sin(t * 7 + k.col);
+		ctx.fillStyle = `rgba(255,${80 + pulse * 60},40,${0.35 + pulse * 0.3})`;
+		ctx.beginPath();
+		ctx.roundRect(k.x, k.y, k.w, k.h, 6);
+		ctx.fill();
+		const gr = ctx.createRadialGradient(cx - 3, cy - 3, 1, cx, cy, 10);
+		gr.addColorStop(0, '#6b6f80');
+		gr.addColorStop(1, '#14151c');
+		ctx.fillStyle = gr;
+		ctx.beginPath();
+		ctx.arc(cx, cy + 1, 8.5, 0, TAU);
+		ctx.fill();
+		ctx.strokeStyle = '#c9a26b';
+		ctx.lineWidth = 2;
+		ctx.beginPath();
+		ctx.moveTo(cx + 5, cy - 5);
+		ctx.quadraticCurveTo(cx + 9, cy - 10, cx + 12, cy - 8);
+		ctx.stroke();
+		ctx.fillStyle = pulse > 0.5 ? '#fff3b0' : '#ff9f1c';
+		ctx.beginPath();
+		ctx.arc(cx + 12, cy - 8, 2 + pulse * 1.5, 0, TAU);
+		ctx.fill();
+	}
+
 	function drawBrick(ctx, k, t) {
+		if (k.steel) return drawSteel(ctx, k);
+		if (k.bomb) return drawBomb(ctx, k, t);
 		const col = ROWS[k.row % ROWS.length];
 		const tough = k.max > 1;
+		const gold = k.max > 2;
 		const gr = ctx.createLinearGradient(0, k.y, 0, k.y + k.h);
-		gr.addColorStop(0, tough ? '#f4f7fb' : '#ffffff');
-		gr.addColorStop(0.18, tough ? '#b9c3d1' : col);
-		gr.addColorStop(1, tough ? '#6b7689' : col);
+		gr.addColorStop(0, gold ? '#fff6cc' : '#ffffff');
+		gr.addColorStop(0.18, gold ? '#f5c542' : col);
+		gr.addColorStop(1, gold ? '#a86b00' : col);
 		ctx.fillStyle = gr;
 		ctx.beginPath();
 		ctx.roundRect(k.x, k.y, k.w, k.h, 6);
@@ -151,13 +226,21 @@
 			ctx.fill();
 		}
 		if (tough) {
-			ctx.strokeStyle = col;
+			// 2 hits: white frame on the row colour; 3 hits: gold with a colour frame
+			ctx.strokeStyle = gold ? col : 'rgba(255,255,255,.9)';
 			ctx.lineWidth = 2.5;
 			ctx.beginPath();
 			ctx.roundRect(k.x + 1.5, k.y + 1.5, k.w - 3, k.h - 3, 5);
 			ctx.stroke();
 			if (k.hp < k.max) {
 				ctx.strokeStyle = 'rgba(30,35,50,.7)';
+				if (k.max - k.hp > 1) {
+					ctx.beginPath();
+					ctx.moveTo(k.x + k.w * 0.75, k.y + k.h - 2);
+					ctx.lineTo(k.x + k.w * 0.62, k.y + k.h * 0.45);
+					ctx.lineTo(k.x + k.w * 0.82, k.y + 3);
+					ctx.stroke();
+				}
 				ctx.lineWidth = 1.5;
 				ctx.beginPath();
 				ctx.moveTo(k.x + k.w * 0.3, k.y + 2);
@@ -173,27 +256,47 @@
 			ctx.font = '700 11px system-ui, sans-serif';
 			ctx.textAlign = 'center';
 			ctx.textBaseline = 'middle';
-			ctx.fillText(CAPS[k.drop][0], k.x + k.w / 2, k.y + k.h / 2 - 1);
+			ctx.globalAlpha = 0.9;
+			ctx.fillText(CAPS[k.drop][0], k.x + k.w / 2, k.y + k.h / 2);
+			ctx.globalAlpha = 1;
 		}
 	}
 
 	function drawPaddle(ctx, t) {
 		const p = g.pad;
-		const wide = g.wide > 0;
+		const fx = g.fx;
+		// [glow, main, dark] — the paddle wears the colour of its power
+		const [gl, mid, dk] = fx.laser ? ['rgba(255,210,63,.35)', '#ffd23f', '#a86b00'] : fx.magnet ? ['rgba(162,89,255,.4)', '#b57bff', '#5d1fb3'] : fx.wide ? ['rgba(62,200,255,.35)', '#3ec8ff', '#1667b8'] : ['rgba(255,140,66,.3)', '#ff8c42', '#c2410c'];
 		const x = p.x - p.w / 2;
 		const glow = ctx.createRadialGradient(p.x, PAD_Y + PAD_H / 2, 0, p.x, PAD_Y + PAD_H / 2, p.w * 0.8);
-		glow.addColorStop(0, wide ? 'rgba(62,200,255,.35)' : 'rgba(255,140,66,.3)');
+		glow.addColorStop(0, gl);
 		glow.addColorStop(1, 'rgba(0,0,0,0)');
 		ctx.fillStyle = glow;
 		ctx.fillRect(p.x - p.w, PAD_Y - 30, p.w * 2, 70);
 		const gr = ctx.createLinearGradient(0, PAD_Y, 0, PAD_Y + PAD_H);
 		gr.addColorStop(0, '#ffffff');
-		gr.addColorStop(0.3, wide ? '#3ec8ff' : '#ff8c42');
-		gr.addColorStop(1, wide ? '#1667b8' : '#c2410c');
+		gr.addColorStop(0.3, mid);
+		gr.addColorStop(1, dk);
 		ctx.fillStyle = gr;
 		ctx.beginPath();
 		ctx.roundRect(x, PAD_Y, p.w, PAD_H, PAD_H / 2);
 		ctx.fill();
+		if (fx.laser) {
+			// little cannons on each end
+			ctx.fillStyle = '#fff4c2';
+			for (const cx of [x + 8, x + p.w - 8]) ctx.fillRect(cx - 2.5, PAD_Y - 7, 5, 8);
+		}
+		if (fx.magnet) {
+			ctx.strokeStyle = `rgba(200,160,255,${0.4 + 0.3 * Math.sin(t * 8)})`;
+			ctx.lineWidth = 1.5;
+			for (let i = 0; i < 3; i++) {
+				const yy = PAD_Y - 6 - ((t * 30 + i * 8) % 24);
+				ctx.beginPath();
+				ctx.moveTo(x + 10, yy);
+				ctx.lineTo(x + p.w - 10, yy);
+				ctx.stroke();
+			}
+		}
 		// blinking lights on the caps
 		ctx.fillStyle = Math.sin(t * 6) > 0 ? '#fff' : 'rgba(255,255,255,.4)';
 		for (const cx of [x + 8, x + p.w - 8]) {
@@ -204,27 +307,28 @@
 	}
 
 	function drawBall(ctx, b, i) {
+		const fire = !!g.fx.fire;
 		const tr = (trails[i] ||= []);
 		tr.push([b.x, b.y]);
 		if (tr.length > 9) tr.shift();
 		tr.forEach(([x, y], j) => {
 			ctx.globalAlpha = (j / tr.length) * 0.35;
-			ctx.fillStyle = '#ffe7a3';
+			ctx.fillStyle = fire ? (j % 2 ? '#ff7a1a' : '#ffd23f') : '#ffe7a3';
 			ctx.beginPath();
-			ctx.arc(x, y, BALL_R * (j / tr.length), 0, TAU);
+			ctx.arc(x, y, BALL_R * (j / tr.length) * (fire ? 1.5 : 1), 0, TAU);
 			ctx.fill();
 		});
 		ctx.globalAlpha = 1;
 		const halo = ctx.createRadialGradient(b.x, b.y, 0, b.x, b.y, BALL_R * 3);
-		halo.addColorStop(0, 'rgba(255,240,190,.55)');
-		halo.addColorStop(1, 'rgba(255,240,190,0)');
+		halo.addColorStop(0, fire ? 'rgba(255,120,30,.7)' : 'rgba(255,240,190,.55)');
+		halo.addColorStop(1, 'rgba(255,120,30,0)');
 		ctx.fillStyle = halo;
 		ctx.beginPath();
 		ctx.arc(b.x, b.y, BALL_R * 3, 0, TAU);
 		ctx.fill();
 		const gr = ctx.createRadialGradient(b.x - 2.5, b.y - 2.5, 1, b.x, b.y, BALL_R);
-		gr.addColorStop(0, '#ffffff');
-		gr.addColorStop(1, '#ffc94d');
+		gr.addColorStop(0, fire ? '#fff3b0' : '#ffffff');
+		gr.addColorStop(1, fire ? '#ff4d1a' : '#ffc94d');
 		ctx.fillStyle = gr;
 		ctx.beginPath();
 		ctx.arc(b.x, b.y, BALL_R, 0, TAU);
@@ -244,11 +348,33 @@
 		ctx.lineWidth = 2;
 		ctx.stroke();
 		ctx.fillStyle = '#fff';
-		ctx.font = '800 13px system-ui, sans-serif';
+		ctx.font = '800 12px system-ui, sans-serif';
 		ctx.textAlign = 'center';
 		ctx.textBaseline = 'middle';
 		ctx.fillText(icon, 0, 1);
 		ctx.restore();
+	}
+
+	/** Active power-ups across the top: icon + a bar that runs down. */
+	function drawTimers(ctx) {
+		let x = 10;
+		for (const [kind, left] of Object.entries(g.fx)) {
+			const [icon, col] = CAPS[kind];
+			ctx.fillStyle = 'rgba(0,0,0,.35)';
+			ctx.beginPath();
+			ctx.roundRect(x, 10, 64, 26, 13);
+			ctx.fill();
+			ctx.fillStyle = col;
+			ctx.beginPath();
+			ctx.roundRect(x + 26, 20, 32 * (left / TIMED[kind]), 6, 3);
+			ctx.fill();
+			ctx.font = '700 14px system-ui, sans-serif';
+			ctx.textAlign = 'center';
+			ctx.textBaseline = 'middle';
+			ctx.fillStyle = '#fff';
+			ctx.fillText(icon, x + 14, 24);
+			x += 70;
+		}
 	}
 
 	function frame(ctx, w, h, dt, t) {
@@ -297,8 +423,21 @@
 		for (const k of g.bricks) if (k.hp > 0) drawBrick(ctx, k, t);
 		for (const c of g.caps) drawCap(ctx, c, t);
 		drawPaddle(ctx, t);
+		ctx.fillStyle = '#fff4a3';
+		for (const sh of g.shots) ctx.fillRect(sh.x - 1.5, sh.y - 10, 3, 14);
 		g.balls.forEach((b, i) => drawBall(ctx, b, i));
 		trails.length = g.balls.length;
+		if (g.fx.slow) {
+			ctx.fillStyle = 'rgba(90,209,164,.08)';
+			ctx.fillRect(0, 0, W, H);
+		}
+		drawTimers(ctx);
+		if (g.balls.some((b) => b.stuck != null)) {
+			ctx.fillStyle = 'rgba(255,255,255,.8)';
+			ctx.font = '700 13px system-ui, sans-serif';
+			ctx.textAlign = 'center';
+			ctx.fillText('tap to release', g.pad.x, PAD_Y + 34);
+		}
 
 		bits = bits.filter((p) => (p.life -= dt) > 0);
 		for (const p of bits) {
@@ -330,6 +469,9 @@
 			ctx.textAlign = 'center';
 			ctx.textBaseline = 'middle';
 			ctx.fillText(`Level ${g.level}`, W / 2, H / 2 - 10 - (1.6 - banner) * 12);
+			ctx.font = '600 16px Fredoka, system-ui, sans-serif';
+			ctx.fillStyle = 'rgba(255,255,255,.75)';
+			ctx.fillText(NAMES[(g.level - 1) % NAMES.length], W / 2, H / 2 + 22 - (1.6 - banner) * 12);
 			ctx.globalAlpha = 1;
 		}
 		ctx.restore();
