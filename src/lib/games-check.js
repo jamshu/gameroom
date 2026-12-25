@@ -7,7 +7,10 @@
 // would reject it forever. Both the server (reseatRoles) and the lobby preview
 // go through seatedPlayerIds, so they can't disagree about who keeps a seat.
 import assert from 'node:assert';
-import { GAMES, GAME_TYPES, RETIRED_GAME, gameById, gameLabel, playerCapacity, seatedPlayerIds, contendedProgress, isContendedPhase, outranksAtSameVersion } from './games.js';
+import { GAMES, SOLO_GAMES, GAME_TYPES, RETIRED_GAME, gameById, gameLabel, playerCapacity, seatedPlayerIds, contendedProgress, isContendedPhase, outranksAtSameVersion } from './games.js';
+
+// ids are {#each} keys in the lobby/home: a duplicate crashes the page
+for (const list of [GAMES, SOLO_GAMES]) assert.equal(new Set(list.map((g) => g.id)).size, list.length, 'duplicate game id');
 
 const rows = (n, from = 1) =>
 	Array.from({ length: n }, (_, i) => ({ id: from + i, accepted: true }));

@@ -17,7 +17,6 @@ export const GAMES = [
 	{ id: 'match3', label: 'Candy Match', emoji: '🍬', needs: '2 to 6 players' },
 	// Race to sort coloured birds between tubes — everyone their own board, one
 	// shared deal. See src/lib/shared/birdsort.js.
-	{ id: 'bricks', label: 'Brick Breaker', emoji: '🧱', kids: true, blurb: 'Bounce and smash' },
 	{ id: 'birdsort', label: 'Bird Sort', emoji: '🐦', needs: '2 to 6 players' },
 	// Card game: turn-based, hidden dealer hole card, one shuffled deck dealt at start.
 	{ id: 'blackjack', label: 'Blackjack', emoji: '🎰', needs: '1 to 6 players' },
@@ -67,6 +66,7 @@ export const SOLO_GAMES = [
 	{ id: 'tictactoe', label: 'Tic-Tac-Toe', emoji: '⭕', kids: true, blurb: 'Beat the bot' },
 	{ id: 'balloons', label: 'Balloon Pop', emoji: '🎈', kids: true, blurb: 'Pop the right colour' },
 	{ id: 'stars', label: 'Star Catcher', emoji: '🌟', kids: true, blurb: 'Catch falling stars' },
+	{ id: 'bricks', label: 'Brick Breaker', emoji: '🧱', kids: true, blurb: 'Bounce and smash' },
 	{ id: 'birdsort', label: 'Bird Sort', emoji: '🐦', kids: true, blurb: 'Sort the birds' },
 	{ id: 'pinball', label: 'Pinball', emoji: '💫', blurb: 'Flip for high score' },
 	{ id: 'match3', label: 'Candy Survival', emoji: '🍬', blurb: 'Match 3 sweets' },
