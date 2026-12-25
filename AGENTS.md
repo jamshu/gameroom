@@ -17,3 +17,5 @@ Balloon Pop / Star Catcher (`/solo/balloons`, `/solo/stars`) are canvas games
 (`BalloonPop`/`StarCatcher.svelte`; rules in `shared/arcade.js` + check, rAF loop in
 `lib/canvasloop.js`) and also room races via KidRaceBoard (balloons first-to like
 colorsort, stars best-of like pattern).
+Pinball (`Pinball.svelte`, physics in `shared/pinball.js` + check) is solo and a
+best-of room race on the same KidRaceBoard plumbing.

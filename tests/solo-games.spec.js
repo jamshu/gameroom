@@ -160,3 +160,14 @@ test.describe('kid arcade', () => {
 		await expect(page.getByText(/Slide to catch/)).toBeVisible();
 	});
 });
+
+test('solo pinball launches a ball offline', async ({ page }) => {
+	await page.route('**/api/**', (route) => route.abort());
+	await page.goto('/solo/pinball');
+	await expect(page).toHaveURL(/\/solo\/pinball/);
+	await expect(page.getByText('Hold, then let go to launch')).toBeVisible();
+	await page.keyboard.down(' ');
+	await page.waitForTimeout(500);
+	await page.keyboard.up(' ');
+	await expect(page.getByText('Hold, then let go to launch')).toBeHidden(); // ball in play
+});

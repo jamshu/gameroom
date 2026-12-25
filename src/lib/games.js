@@ -26,7 +26,8 @@ export const GAMES = [
 	{ id: 'colorsort', label: 'Color Sort', emoji: '🎨', needs: '2 to 6 players' },
 	{ id: 'pattern', label: 'Pattern Repeat', emoji: '🎵', needs: '2 to 6 players' },
 	{ id: 'balloons', label: 'Balloon Pop', emoji: '🎈', needs: '2 to 6 players' },
-	{ id: 'stars', label: 'Star Catcher', emoji: '🌟', needs: '2 to 6 players' }
+	{ id: 'stars', label: 'Star Catcher', emoji: '🌟', needs: '2 to 6 players' },
+	{ id: 'pinball', label: 'Pinball', emoji: '💫', needs: '2 to 6 players' }
 ];
 
 export const GAME_TYPES = GAMES.map((g) => g.id);
@@ -47,7 +48,8 @@ export const COVERS = {
 	colorsort: ['#facc15', '#ef4444'],
 	pattern: ['#a3e635', '#0d9488'],
 	balloons: ['#38bdf8', '#f472b6'],
-	stars: ['#312e81', '#f59e0b']
+	stars: ['#312e81', '#f59e0b'],
+	pinball: ['#a259ff', '#120a2e']
 };
 
 /**
@@ -63,6 +65,7 @@ export const SOLO_GAMES = [
 	{ id: 'balloons', label: 'Balloon Pop', emoji: '🎈', kids: true, blurb: 'Pop the right colour' },
 	{ id: 'stars', label: 'Star Catcher', emoji: '🌟', kids: true, blurb: 'Catch falling stars' },
 	{ id: 'birdsort', label: 'Bird Sort', emoji: '🐦', kids: true, blurb: 'Sort the birds' },
+	{ id: 'pinball', label: 'Pinball', emoji: '💫', blurb: 'Flip for high score' },
 	{ id: 'match3', label: 'Candy Survival', emoji: '🍬', blurb: 'Match 3 sweets' },
 	{ id: 'sudoku', label: 'Sudoku', emoji: '🔢', blurb: 'Fill the grid' },
 	{ id: 'chess', label: 'Chess', emoji: '♟️', blurb: 'vs the engine' },
@@ -96,7 +99,7 @@ export function playerCapacity(gameType, maxPlayers) {
 	if (gameType === 'blackjack') return 6;
 	if (gameType === 'memory') return 4;
 	if (gameType === 'tictactoe') return 2;
-	if (['colorsort', 'pattern', 'balloons', 'stars'].includes(gameType)) return 6;
+	if (['colorsort', 'pattern', 'balloons', 'stars', 'pinball'].includes(gameType)) return 6;
 	return maxPlayers || 10;
 }
 

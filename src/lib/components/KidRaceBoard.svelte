@@ -8,6 +8,7 @@
 	import PatternRepeat from './PatternRepeat.svelte';
 	import BalloonPop from './BalloonPop.svelte';
 	import StarCatcher from './StarCatcher.svelte';
+	import Pinball from './Pinball.svelte';
 	import { sortRounds, patternTune, raceWinners, FIRST_TO } from '$lib/shared/kids.js';
 	import { makeRng } from '$lib/shared/rng.js';
 
@@ -20,7 +21,8 @@
 		colorsort: 'First to sort them all wins!',
 		pattern: 'Longest tune wins!',
 		balloons: `First to pop ${FIRST_TO.balloons} wins!`,
-		stars: 'Most stars in a minute wins!'
+		stars: 'Most stars in a minute wins!',
+		pinball: 'Highest score after 3 balls wins!'
 	};
 	const seeded = (kind) => makeRng(`${kind}-${game.seed}`);
 	const me = (uid) => Number(uid) === Number(myUid);
@@ -38,7 +40,7 @@
 		{#each game.players as uid (uid)}
 			<span class="kid-pill" class:on={winners.some((w) => Number(w) === Number(uid))}>
 				{nameOf(uid)} ·
-				{#if goal}{game.progress[uid] || 0}/{goal}{:else}{type === 'stars' ? '⭐' : 'Lv'} {game.progress[uid] || 0}{game.out?.[uid] ? ' ✋' : ''}{/if}
+				{#if goal}{game.progress[uid] || 0}/{goal}{:else}{{ stars: '⭐', pinball: '💫' }[type] ?? 'Lv'} {game.progress[uid] || 0}{game.out?.[uid] ? ' ✋' : ''}{/if}
 			</span>
 		{/each}
 	</div>
@@ -61,6 +63,8 @@
 			<PatternRepeat {tune} onlevel={(level, out) => send('pattern/step', { level, out })} />
 		{:else if !game.result && type === 'stars'}
 			<StarCatcher race rng={seeded('stars')} onscore={(score, out) => send('stars/step', { score, out })} />
+		{:else if !game.result && type === 'pinball'}
+			<Pinball race onscore={(score, out) => send('pinball/step', { score, out })} />
 		{/if}
 	{/if}
 </div>
