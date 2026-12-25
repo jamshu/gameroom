@@ -10,6 +10,7 @@
 	// Two ways to play a swap, because this is a phone-first game: tap one tile
 	// then an adjacent one, or drag from a tile toward a neighbour. Both funnel
 	// into `trySwap`.
+	import { tick } from 'svelte';
 	import { playWave, playCarromPocket, playWrong, arm } from '$lib/sound.js';
 	import { SIZE, CELLS, areAdjacent } from '$lib/shared/match3.js';
 
@@ -56,6 +57,64 @@
 	let dragX = 0;
 	let dragY = 0;
 
+	/* ---- motion -----------------------------------------------------------
+	   The board is rendered from `board`, so without help a swap or a fall would
+	   teleport. Both are played with the Web Animations API on the tile buttons
+	   (FLIP style) — no per-candy identity, works for solo and race alike. */
+	const tiles = []; // tile buttons by index — plain array, not reactive
+	const reduceMotion =
+		typeof window !== 'undefined' && window.matchMedia('(prefers-reduced-motion: reduce)').matches;
+	let skipFall = new Set(); // the swapped pair: their change is the slide, not a fall
+
+	const offset = (from, to) => {
+		const a = tiles[from].getBoundingClientRect();
+		const b = tiles[to].getBoundingClientRect();
+		return [a.left - b.left, a.top - b.top];
+	};
+
+	/** Slide tiles a and b into each other's place; holds there (fill) until cancelled. */
+	function slideSwap(a, b) {
+		if (reduceMotion || !tiles[a] || !tiles[b]) return [];
+		const [dx, dy] = offset(b, a);
+		const opts = { duration: 170, easing: 'cubic-bezier(.4,0,.2,1)', fill: 'forwards' };
+		tiles[a].style.zIndex = '2';
+		return [
+			tiles[a].animate([{ transform: 'none' }, { transform: `translate(${dx}px, ${dy}px)` }], opts),
+			tiles[b].animate([{ transform: 'none' }, { transform: `translate(${-dx}px, ${-dy}px)` }], opts)
+		];
+	}
+
+	// Gravity: a candy that changed cell falls from the nearest cell above that
+	// held the same kind (its likely origin), or from above the board if none did
+	// (a refill). Distance-scaled duration with a small landing squash.
+	let prev = [];
+	$effect(() => {
+		const now = board.slice();
+		const before = prev;
+		prev = now;
+		if (reduceMotion || !before.length) return;
+		const pitch = tiles[SIZE] && tiles[0] ? tiles[SIZE].getBoundingClientRect().top - tiles[0].getBoundingClientRect().top : 0;
+		for (let i = 0; i < CELLS; i++) {
+			if (now[i] == null || now[i] === before[i] || skipFall.has(i) || dropping.includes(i) || !tiles[i]) continue;
+			let rows = 0;
+			for (let r = i - SIZE; r >= 0; r -= SIZE) {
+				if (before[r] === now[i]) {
+					rows = (i - r) / SIZE;
+					break;
+				}
+			}
+			if (!rows) rows = ((i / SIZE) | 0) + 1; // new candy: from just above the board
+			tiles[i].animate(
+				[
+					{ transform: `translateY(${-rows * pitch}px)` },
+					{ transform: 'translateY(3%) scale(1.06, .92)', offset: 0.82 },
+					{ transform: 'none' }
+				],
+				{ duration: Math.min(420, 150 + rows * 45), easing: 'cubic-bezier(.5,0,.75,0)' }
+			);
+		}
+	});
+
 	const seconds = $derived(timeLeftMs == null ? null : Math.max(0, Math.ceil(timeLeftMs / 1000)));
 	const locked = $derived(disabled || busy);
 
@@ -66,8 +125,32 @@
 		}
 		arm();
 		busy = true;
+		picked = null;
 		try {
-			const res = await onSwap?.(a, b);
+			const ka = board[a];
+			const kb = board[b];
+			const moved = () => board[a] !== ka || board[b] !== kb;
+			const anims = slideSwap(a, b);
+			await Promise.all(anims.map((x) => x.finished.catch(() => {})));
+			skipFall = new Set([a, b]);
+			const pending = onSwap?.(a, b);
+			await tick(); // solo writes the swapped board straight away
+			let res;
+			if (!moved()) {
+				res = await pending;
+				await tick();
+			}
+			if (moved()) {
+				anims.forEach((x) => x.cancel()); // the board now shows them swapped
+			} else {
+				// illegal: slide back home
+				anims.forEach((x) => x.reverse());
+				await Promise.all(anims.map((x) => x.finished.catch(() => {})));
+				anims.forEach((x) => x.cancel());
+			}
+			skipFall = new Set();
+			if (tiles[a]) tiles[a].style.zIndex = '';
+			res ??= await pending;
 			if (res?.ok === false) {
 				flashReject(b);
 				playWrong();
@@ -174,6 +257,7 @@
 	<div class="grid" class:locked>
 		{#each INDICES as i (i)}
 			<button
+				bind:this={tiles[i]}
 				type="button"
 				class="tile"
 				class:picked={picked === i}
