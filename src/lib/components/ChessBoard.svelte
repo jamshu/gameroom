@@ -86,7 +86,7 @@
 			}
 			fens.push(c.fen());
 			// captured/color carried so the effect can play the take (fadeCaptured)
-			movesAt.push({ from: mv.from, to: mv.to, captured: mv.captured || null, color: mv.color });
+			movesAt.push({ from: mv.from, to: mv.to, captured: mv.captured || null, color: mv.color, flags: mv.flags });
 		}
 		return { fens, movesAt };
 	});
@@ -211,6 +211,7 @@
 					sq: FILES[ff] + (8 - rr),
 					img: piece ? theme.src(piece.color, piece.type) : null,
 					label: piece ? `${piece.color === 'w' ? 'white' : 'black'} ${piece.type}` : '',
+					color: piece?.color,
 					dark: (rr + ff) % 2 === 1
 				});
 			}
@@ -332,10 +333,14 @@
 	// its old position (a FLIP): no per-piece identity tracking needed, which
 	// castling, captures and promotions would all complicate.
 	let boardEl = $state(null);
-	const SLIDE_MS = 240;
+	const SLIDE_MS = 280;
 
 	function slide(from, to, mv = null) {
 		if (reduceMotion || !boardEl) return;
+		// castling: the rook travels too, not just the king
+		const rank = mv?.color === 'w' ? '1' : '8';
+		if (mv?.flags?.includes('k')) slide('h' + rank, 'f' + rank);
+		if (mv?.flags?.includes('q')) slide('a' + rank, 'd' + rank);
 		const a = boardEl.querySelector(`[data-sq="${from}"]`);
 		const b = boardEl.querySelector(`[data-sq="${to}"]`);
 		const mover = b?.querySelector('.lift');
@@ -358,7 +363,7 @@
 					{ transform: `translate(${(dx * 0.5).toFixed(1)}px, ${(dy * 0.5).toFixed(1)}px) scale(1.1)`, offset: 0.5 },
 					{ transform: 'translate(0px, 0px) scale(1)' }
 				],
-				{ duration: SLIDE_MS, easing: 'cubic-bezier(.22,.61,.36,1)' }
+				{ duration: SLIDE_MS, easing: 'cubic-bezier(.25,.8,.25,1)' }
 			)
 			.finished.then(done, done);
 		// the landing piece gets a soft pop + shadow, softer than the old flash
@@ -401,6 +406,61 @@
 	// board: the board never actually changes there, so any preview has to slide the
 	// piece back, and that back-and-forth reads as noise. Same presentation the live
 	// premium hint uses (see `hint` and `hintBar` below).
+
+	/* ---- drag to move ------------------------------------------------------ */
+
+	// Native-app feel: press a piece and it follows the finger, drop it on a
+	// target square. A press that never travels stays a tap (onclick handles it).
+	let drag = null; // plain let: written on every pointermove
+	let dragEndedAt = 0;
+
+	function dragStart(e, sq) {
+		if (!myTurn || e.button > 0 || chess.get(sq)?.color !== myColor) return;
+		const lift = e.currentTarget.querySelector('.lift');
+		if (!lift) return;
+		drag = { sq, el: e.currentTarget, lift, x0: e.clientX, y0: e.clientY, moved: false };
+		e.currentTarget.setPointerCapture?.(e.pointerId);
+	}
+
+	function dragMove(e) {
+		if (!drag) return tiltMove(e);
+		const dx = e.clientX - drag.x0;
+		const dy = e.clientY - drag.y0;
+		if (!drag.moved) {
+			if (Math.hypot(dx, dy) < 6) return;
+			drag.moved = true;
+			selected = drag.sq;
+			drag.el.style.zIndex = '6';
+		}
+		drag.lift.style.transition = 'none';
+		// lifted under the finger, a touch above it so the piece isn't hidden
+		drag.lift.style.transform = `translate(${dx}px, ${dy - (e.pointerType === 'touch' ? 24 : 0)}px) scale(1.25)`;
+	}
+
+	function dragEnd(e) {
+		const d = drag;
+		drag = null;
+		if (!d) return;
+		d.el.style.zIndex = '';
+		if (!d.moved) return; // a tap — onclick selects / moves
+		dragEndedAt = performance.now();
+		const to = document.elementFromPoint(e.clientX, e.clientY)?.closest('[data-sq]')?.dataset.sq;
+		if (to && to !== d.sq && legalTargets.includes(to)) {
+			const r = boardEl.querySelector(`[data-sq="${to}"]`).getBoundingClientRect();
+			d.lift.style.transform = '';
+			tap(to, { x: e.clientX - r.left - r.width / 2, y: e.clientY - r.top - r.height / 2 });
+			return;
+		}
+		// not a legal drop: glide back home, keep the piece selected
+		const from = d.lift.style.transform;
+		d.lift.style.transform = '';
+		d.lift.animate([{ transform: from }, { transform: 'none' }], { duration: 200, easing: 'ease-out' });
+	}
+
+	function squareClick(sq) {
+		if (performance.now() - dragEndedAt < 350) return; // the click a drag leaves behind
+		tap(sq);
+	}
 
 	/** A piece landing, or a heavier thwack when it takes something. */
 	function playMoveSound(mv) {
@@ -552,7 +612,7 @@
 	let boardWrap = $state(null);
 	const fs = createFullscreen(() => boardWrap);
 
-	async function tap(sq) {
+	async function tap(sq, drop = null) {
 		error = '';
 		if (!myTurn) return;
 		if (selected && legalTargets.includes(sq)) {
@@ -570,7 +630,17 @@
 			}
 			// play the piece across as soon as it has rendered on its new square
 			selfAnimated = { from, to: sq };
-			tick().then(() => slide(from, sq, played));
+			tick().then(() => {
+				if (!drop) return slide(from, sq, played);
+				// dragged: settle from where the finger let go
+				const lift = boardEl?.querySelector(`[data-sq="${sq}"] .lift`);
+				if (!lift) return;
+				lift.animate([{ transform: `translate(${drop.x}px, ${drop.y}px) scale(1.15)` }, { transform: 'none' }], {
+					duration: 140,
+					easing: 'ease-out'
+				});
+				if (played.captured) fadeCaptured(lift.parentElement, played);
+			});
 			playMoveSound({ captured: !!played.captured });
 			try {
 				await store.post('chess/move', { from, to: sq });
@@ -750,9 +820,13 @@
 					class:sq--best={(hint?.san && (hint.from === s.sq || hint.to === s.sq)) ||
 						(reviewHint?.best && (reviewHint.best.from === s.sq || reviewHint.best.to === s.sq))}
 					class:sq--occupied={!!s.img}
+					class:sq--mine={myTurn && s.color === myColor}
 					data-sq={s.sq}
-					onclick={() => tap(s.sq)}
-					onpointermove={tiltMove}
+					onclick={() => squareClick(s.sq)}
+					onpointerdown={(e) => dragStart(e, s.sq)}
+					onpointermove={dragMove}
+					onpointerup={dragEnd}
+					onpointercancel={dragEnd}
 					onpointerleave={tiltLeave}
 				>
 					{#if i % 8 === 0}<span class="coord coord--rank" aria-hidden="true">{s.sq[1]}</span>{/if}
@@ -1152,6 +1226,28 @@
 	   overwhelmingly tall ones, where the board is width-bound and a bigger reserve
 	   costs nothing; it only bites on a narrow AND short window, which is exactly
 	   the case that was overlapping. */
+	/* phones: native-app chrome — slim frame so the board (and its pieces) gets
+	   the width, and flat compact player rows instead of floating cards */
+	@media (max-width: 560px) {
+		.board {
+			border-width: 2px;
+			border-radius: 8px;
+		}
+		.board::after {
+			border-radius: 6px;
+		}
+		.chess-player {
+			margin-block: 6px;
+			padding: 4px 8px 4px 4px;
+			gap: 10px;
+			background: none;
+			box-shadow: none;
+		}
+		.chess-player--turn {
+			background: color-mix(in srgb, var(--accent) 12%, transparent);
+			box-shadow: inset 3px 0 0 var(--accent);
+		}
+	}
 	@media (max-width: 560px) {
 		.board-wrap--fs {
 			--fs-bottom: 158px;
@@ -1232,6 +1328,10 @@
 		padding: 0;
 		perspective: 460px; /* gives the hover tilt its depth */
 	}
+	/* own pieces are draggable: no page scroll / zoom while a finger holds one */
+	.sq--mine {
+		touch-action: none;
+	}
 	.sq--dark {
 		background: linear-gradient(
 			160deg,
@@ -1296,10 +1396,10 @@
 		filter: drop-shadow(0 3px 4px rgba(0, 0, 0, 0.34));
 	}
 	.piece {
-		/* 110% so the glyph (SVGs carry transparent padding) fills the square edge-
+		/* 118% so the glyph (SVGs carry transparent padding) fills the square edge-
 		   to-edge like chess.com; overflow is transparent, centred by .lift */
-		width: 110%;
-		height: 110%;
+		width: 118%;
+		height: 118%;
 		pointer-events: none;
 		user-select: none;
 		transform: translateZ(14px); /* lifts the piece off the square for parallax */

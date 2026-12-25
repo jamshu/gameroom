@@ -255,7 +255,6 @@
 	</header>
 
 	{#if error}<p class="error-text">{error}</p>{/if}
-	{#if thinking && !game.result}<p class="muted">DashaMoolam is thinking…</p>{/if}
 
 	{#if game?.result && isPremium}
 		<div class="card review-card">
