@@ -42,7 +42,7 @@ function writeAll(all) {
 // match3, listed explicitly so a future copy-paste can't silently record a worse
 // "best" as an improvement.
 // Kid games: memory counts moves (lower), pattern its longest tune (higher).
-const LOWER_IS_BETTER = { sudoku: true, match3: false, blackjack: false, memory: true, pattern: false };
+const LOWER_IS_BETTER = { sudoku: true, match3: false, blackjack: false, memory: true, pattern: false, balloons: true, stars: false };
 
 const slotKey = (game, variant) => `${game}:${variant ?? 'default'}`;
 

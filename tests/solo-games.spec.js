@@ -144,3 +144,19 @@ test.describe('solo candy match', () => {
 		expect(scored, 'a fresh board always has at least one legal swap').toBeGreaterThan(0);
 	});
 });
+
+test.describe('kid arcade', () => {
+	test('balloon pop and star catcher run offline and animate', async ({ page }) => {
+		await page.route('**/api/**', (route) => route.abort());
+		await page.goto('/solo/balloons');
+		await expect(page).toHaveURL(/\/solo\/balloons/);
+		await expect(page.getByText(/Pop the .* balloons!/)).toBeVisible();
+		await expect(page.locator('canvas')).toBeVisible();
+		await expect(page.getByText('⏱ 0:01')).toBeVisible({ timeout: 5000 }); // the loop is running
+
+		await page.goto('/solo/stars');
+		await expect(page).toHaveURL(/\/solo\/stars/);
+		await expect(page.getByText('⏱ 58s')).toBeVisible({ timeout: 5000 });
+		await expect(page.getByText(/Slide to catch/)).toBeVisible();
+	});
+});

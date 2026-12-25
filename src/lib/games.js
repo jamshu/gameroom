@@ -43,7 +43,9 @@ export const COVERS = {
 	memory: ['#f97316', '#c026d3'],
 	tictactoe: ['#22d3ee', '#6366f1'],
 	colorsort: ['#facc15', '#ef4444'],
-	pattern: ['#a3e635', '#0d9488']
+	pattern: ['#a3e635', '#0d9488'],
+	balloons: ['#38bdf8', '#f472b6'],
+	stars: ['#312e81', '#f59e0b']
 };
 
 /**
@@ -56,6 +58,8 @@ export const SOLO_GAMES = [
 	{ id: 'colorsort', label: 'Color Sort', emoji: '🎨', kids: true, blurb: 'Match the colours' },
 	{ id: 'pattern', label: 'Pattern Repeat', emoji: '🎵', kids: true, blurb: 'Copy the tune' },
 	{ id: 'tictactoe', label: 'Tic-Tac-Toe', emoji: '⭕', kids: true, blurb: 'Beat the bot' },
+	{ id: 'balloons', label: 'Balloon Pop', emoji: '🎈', kids: true, blurb: 'Pop the right colour' },
+	{ id: 'stars', label: 'Star Catcher', emoji: '🌟', kids: true, blurb: 'Catch falling stars' },
 	{ id: 'birdsort', label: 'Bird Sort', emoji: '🐦', kids: true, blurb: 'Sort the birds' },
 	{ id: 'match3', label: 'Candy Survival', emoji: '🍬', blurb: 'Match 3 sweets' },
 	{ id: 'sudoku', label: 'Sudoku', emoji: '🔢', blurb: 'Fill the grid' },

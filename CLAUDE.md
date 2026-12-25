@@ -13,3 +13,5 @@ The four kid games (memory, colorsort, pattern, tictactoe) share one rules file,
 Cover art is CSS-only (`GameCover.svelte`, colours in `COVERS`).
 Room modes: memory/tictactoe take turns; colorsort/pattern are races from a shared
 seed (`KidRaceBoard.svelte`). All four post through `server/kids-route.js`.
+Balloon Pop / Star Catcher (`/solo/balloons`, `/solo/stars`) are solo-only canvas
+games: rules in `shared/arcade.js` (+ check), rAF loop in `lib/canvasloop.js`.

@@ -395,3 +395,14 @@ export function playNote(freq, dur = 0.35) {
 	if (!ac) return;
 	tone(ac, { freq, dur, type: 'sine', gain: 0.8 });
 }
+
+/** A balloon popping — a bright snap with a random pitch so a run of pops
+ *  doesn't sound like one sample on repeat. */
+export function playPop() {
+	if (isMuted()) return;
+	const ac = audio();
+	if (!ac) return;
+	const f = 500 + Math.random() * 500;
+	tone(ac, { freq: f * 2.4, endFreq: f * 0.4, dur: 0.08, type: 'square', gain: 0.3 });
+	tone(ac, { freq: f * 3, endFreq: f, dur: 0.05, type: 'sine', gain: 0.45 });
+}
